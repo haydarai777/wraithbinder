@@ -207,6 +207,9 @@ function cleanExp(x) {   // save migration
       if (r.ev && !EXP_EVENTS.some(e => e.id === r.ev)) r.ev = null;
       if (r.extra && !okSp(r.extra)) r.extra = null;
       r.hp = Math.max(0.01, Math.min(1, Number(r.hp) || 1));
+      r.wk = m.wk; r.f = clampInt(r.f, 0, EXP_FLOORS); r.th = clampInt(r.th, 0, EXP_THREAT_MAX); r.seed = clampInt(r.seed, 0, 1e9);
+      for (const k of ['score', 'fights', 'turns', 'n']) r[k] = clampInt(r[k], 0, 1e6);
+      r.path = (Array.isArray(r.path) ? r.path : []).filter(q => Array.isArray(q) && m.at(q[0], q[1])).slice(0, EXP_FLOORS);
       o.run = r;
     }
   }
