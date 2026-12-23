@@ -63,7 +63,7 @@ function cardHTML(c, o) {
     <span class="wc-top"><span class="wc-cost">${s.cost}</span></span>${tag}
     ${c.lock ? `<svg class="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">${ICON.lock}</svg>` : ''}
     ${o.lead ? `<svg class="lead" viewBox="0 0 24 18">${ICON.crown}</svg>` : ''}
-    <span class="wc-plate"><span class="wc-name">${esc(s.name)}${c.oc ? ` <b class="wc-grade">+${c.oc}</b>` : ''}</span><span class="wc-sub"><span>Lv ${c.lv}</span><span class="wc-stars">${stars(s.r)}</span></span></span></span>
+    <span class="wc-plate"><span class="wc-name">${esc(s.name)}${c.oc ? ` <b class="wc-grade">+${c.oc}</b>` : ''}</span><span class="wc-sub"><span class="wc-lv"><i>Lv </i>${c.lv}</span><span class="wc-stars">${stars(s.r)}</span></span></span></span>
   </button>`;
 }
 function emptySlot(label, attrs) { return `<button type="button" class="wc empty" ${attrs || ''}>${label}</button>`; }

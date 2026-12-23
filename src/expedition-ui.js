@@ -131,6 +131,7 @@ AFTER.expedition = () => {
   const map = $('#exmap');
   if (map && run) { const h = $('.ex-node.next, .ex-node.here', map); if (h) { const sc = $('#screen'); requestAnimationFrame(() => { const r = h.getBoundingClientRect(), R = sc.getBoundingClientRect(); sc.scrollTop += r.top - R.top - R.height * 0.55; }); } }
   if (run && !Modal.isOpen()) expPending();
+  if (run) preloadPortraits(expNext(run).map(n => EXP_EVENTS.find(e => e.id === n.ev)).filter(Boolean).map(e => [e.who, '', e.ex]));   // no late pop-in when an encounter opens
   const row = $('#exrow');
   if (row) makeSortable(row, '.wc', {
     tap: i => { if (EX.team[i]) { EX.team.splice(i, 1); Sound.play('unqueue'); render(); } },

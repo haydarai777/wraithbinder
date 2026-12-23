@@ -30,7 +30,7 @@ for f in resonance expedition rivals patrol events bonds vouchers; do node test/
 ```bash
 node test/e2e-core.js phone
 ```
-Other browser suites: `e2e-exp`, `e2e-rivals`, `e2e-patrol`, `e2e-event`, `e2e-bonds`, `e2e-social`, `e2e-new`, `legacy`, `monkey`. Most take `phone`, `small` or `desk`. `test/expsim.js` measures Expedition difficulty.
+Other browser suites: `e2e-exp`, `e2e-rivals`, `e2e-patrol`, `e2e-event`, `e2e-bonds`, `e2e-social`, `e2e-new`, `e2e-scenes`, `legacy`, `monkey`. Most take `phone`, `small` or `desk`. `test/expsim.js` measures Expedition difficulty.
 
 ## Rules worth keeping
 - Old saves must load: new state fields get a default in `newState` and a cleaner in `migrate`.

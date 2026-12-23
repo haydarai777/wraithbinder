@@ -97,6 +97,8 @@
 .ex-scene { position: relative; height: 190px; background-size: cover; background-position: 50% 60%; box-shadow: inset 0 0 0 1px var(--gild); overflow: hidden; display: grid; place-items: end center; }
 .ex-face { height: 188px; width: auto; max-width: 100%; object-fit: contain; object-position: 50% 0; }
 img.pt-img.ex-face { height: 250px; margin-bottom: -62px; }
+/* the renders are cut at the shoulders: fade both sides so no straight edge shows in a wider scene */
+img.pt-img.ex-face:not(.rv-av) { -webkit-mask-image: linear-gradient(to right, transparent, #000 13%, #000 87%, transparent); mask-image: linear-gradient(to right, transparent, #000 13%, #000 87%, transparent); }
 .ex-fire { align-self: center; color: #ffb35c; filter: drop-shadow(0 0 18px #ff8a2a); } .ex-fire svg { width: 72px; height: 72px; animation: exnext2 1.4s ease-in-out infinite; }
 @keyframes exnext2 { 50% { transform: scale(1.06); opacity: 0.85; } }
 .ex-opt { display: flex; flex-direction: column; gap: 2px; text-align: left; border: 0; padding: 10px 12px; background: linear-gradient(180deg, #3a2f4c, #221a2e); box-shadow: inset 0 0 0 1px var(--gild); width: 100%; }
@@ -181,3 +183,13 @@ img.pt-img.ex-face.rv-av, .ex-face.svg.rv-av { width: 100%; height: 62px; object
 .bd-card.far { box-shadow: inset 0 0 0 1px var(--line); } .bd-card.far img { filter: brightness(0.25) saturate(0.4); } .bd-card.far b { color: var(--ash); } .bd-card small { font-size: 12px; }
 /* narration lines leave room for the Skip button */
 #story.narration .dlg { padding-top: 50px; }
+/* very narrow phones: the top bar has 256px for five things */
+@media (max-width: 350px) {
+  #topbar { gap: 7px; } .tb-rank { gap: 5px; }
+  .tb-rank .tb-meter { width: 30px !important; } .tb-rank .tb-meter .lbl { font-size: 0; } .tb-rank .tb-meter .lbl span { font-size: 10px; }
+  .tb-meter .lbl { letter-spacing: 0.02em; } #topbar .cur { padding-inline: 5px; }
+}
+/* small cards: keep the level readable next to five stars */
+.wc-lv { white-space: nowrap; } .wc-lv i { font-style: normal; } .wc .wc-stars { white-space: nowrap; }
+@container (max-width: 90px) { .wc-lv i { display: none; } .wc .wc-sub { font-size: 9.5px; } .wc .wc-stars { font-size: 7.5px; letter-spacing: -1.6px; } }
+@container (max-width: 62px) { .wc .wc-sub { font-size: 8.5px; } .wc .wc-stars { font-size: 6.5px; letter-spacing: -2.3px; } }
