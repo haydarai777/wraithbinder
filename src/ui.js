@@ -393,6 +393,7 @@ SCREENS.home = () => {
       <button type="button" class="tile ${opsUnlocked() ? '' : 'locked'}" data-act="go" data-to="ops">${ico('target', 'tile-ico')}<b>Special Ops</b><small>${opsUnlocked() ? 'Nest · Vault · Library' : 'Clear Rust Harbor to unlock.'}</small></button>
       <button type="button" class="tile ${rs ? '' : 'locked'}" data-act="go" data-to="rift">${ico('rift', 'tile-ico')}<b>Anomaly Rift</b><small>${rs ? `${esc(rs.def.title)} · ${S.rc}/${RIFT_MAX} charges` : 'Clear the Overgrown Metro to unlock.'}</small></button>
       <button type="button" class="tile ${expUnlocked() ? '' : 'locked'}" data-act="go" data-to="expedition">${ico('route', 'tile-ico')}<b>Expedition</b><small>${expUnlocked() ? expTile() : 'Clear Rust Harbor to unlock.'}</small></button>
+      <button type="button" class="tile ${rivalUnlocked() ? '' : 'locked'}" data-act="go" data-to="rivals">${ico('sword', 'tile-ico')}<b>Rivals</b><small>${rivalUnlocked() ? rivalTile() : 'Clear Rust Harbor to unlock.'}</small></button>
       <button type="button" class="tile" data-act="go" data-to="network">${ico('radio', 'tile-ico')}<b>Signal Network</b><small>${unlockedAllies().length} allies on the frequency.</small></button>
       <button type="button" class="tile" data-act="go" data-to="social">${ico('board', 'tile-ico')}<b>Signal Board</b><small>${Social.live() ? 'Weekly Rift ranking and Binder showcases.' : 'Shared rankings · offline in this view.'}</small></button>
       <button type="button" class="tile" data-act="go" data-to="achievements">${ico('trophy', 'tile-ico')}<b>Achievements</b><small>${claim ? claim + ' reward' + (claim > 1 ? 's' : '') + ' to claim.' : 'Long-term goals and rewards.'}</small>${claim ? '<i class="dot-badge"></i>' : ''}</button>
@@ -992,6 +993,7 @@ async function afterBattle(b) {
   if (b.kind === 'rift' || b.kind === 'arena' || (b.kind === 'exp' && out.run)) Social.queue(true);
   Sound.music('home');
   if (b.kind === 'exp') { await afterExpedition(out, b); return; }
+  if (b.kind === 'rival' || b.kind === 'duel') { await afterRival(out, b); return; }
   await showResults(out, b);
   // story outro for first warden clear
   if (out.win && b.kind === 'quest' && b.meta.qi === 5 && out.first) {

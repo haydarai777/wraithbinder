@@ -35,7 +35,7 @@ function newState(name) {
     cards: [], nextUid: 1,
     decks: [[], [], []], deck: 0,
     q: {}, seen: {}, ach: {}, logsSeen: {},
-    stats: { wins: 0, battles: 0, summons: 0, fusions: 0, evolves: 0, overclocks: 0, skills: 0, maxChain: 1, fullChorus: 0, maxHit: 0, reorders: 0, allies: 0, supports: 0, rifts: 0, ops: 0, logins: 0, kills: 0, enchants: 0, maxEnch: 0, maxGrade: 0, library: 0, maxLv: 0, leaderRolls: 0, vouchers: 0, reactions: 0, resonances: 0, expClears: 0, expFloors: 0 },
+    stats: { wins: 0, battles: 0, summons: 0, fusions: 0, evolves: 0, overclocks: 0, skills: 0, maxChain: 1, fullChorus: 0, maxHit: 0, reorders: 0, allies: 0, supports: 0, rifts: 0, ops: 0, logins: 0, kills: 0, enchants: 0, maxEnch: 0, maxGrade: 0, library: 0, maxLv: 0, leaderRolls: 0, vouchers: 0, reactions: 0, resonances: 0, expClears: 0, expFloors: 0, rivals: 0 },
     login: { last: '', streak: 0 },
     daily: { date: '', free: false },
     allyCd: {},
@@ -47,6 +47,7 @@ function newState(name) {
     lb: null,   // this UTC week's Rift tally for the shared ranking
     arena: null,   // Arena (async PvP): defense formation, Glory, tickets, recent attacks
     exp: null,     // Expedition: this week's record and the run under way
+    riv: null,     // Rival Ladder progress and saved duel codes
   };
 }
 
@@ -88,6 +89,7 @@ function migrate(o) {
     a.log = a.log.map(cleanLogEntry).filter(Boolean).slice(0, ARENA_LOG);
   }
   try { o.exp = cleanExp(o.exp); } catch (e) { o.exp = null; }
+  try { o.riv = cleanRiv(o.riv); } catch (e) { o.riv = null; }
   while (o.decks.length < 3) o.decks.push([]);
   if (!(o.deck >= 0 && o.deck <= 2)) o.deck = 0;
   return o;
@@ -472,6 +474,8 @@ function finishBattle(b) {
   if (b.kind === 'rift') return finishRift(b, out, bpSupport);
   if (b.kind === 'arena') return finishArena(b, out);
   if (b.kind === 'exp') return finishExpedition(b, out);
+  if (b.kind === 'rival') return finishRival(b, out);
+  if (b.kind === 'duel') return finishDuel(b, out);
   if (!out.win) { if (bpSupport) grant({ bp: bpSupport }, out.rewards); saveGame(); return out; }
   S.stats.wins++;
   let credits = 0;
@@ -628,7 +632,7 @@ function socialDoc() {
     v: SOCIAL_V, name: cleanName(S.name), rank: S.rank, coll: ownedSpeciesCount(), cards: S.cards.length, lead: lead ? lead.sp : '',
     top: topCards(5).map(packCard), wins: S.stats.wins,
     rwk: l.wk, rdmg: l.dmg, rbest: l.best, rruns: l.runs, rkills: l.kills,
-    ...arenaDoc(), ...expDoc(),
+    ...arenaDoc(), ...expDoc(), rv: S.riv ? S.riv.n : 0,
   };
 }
 // everything read from the shared store is someone else's input: clamp it into shapes this game can draw
@@ -653,7 +657,7 @@ function cleanProfile(id, d) {
     cards: clampInt(d.cards, 0, CARD_CAP), lead: ownKey(SPECIES, d.lead) && !SPECIES[d.lead].fod ? d.lead : '', top, wins: clampInt(d.wins, 0, 1e9),
     rwk: clampInt(d.rwk, 0, 1e7), rdmg, rbest: clampInt(d.rbest, 0, rdmg), rruns, rkills: clampInt(d.rkills, 0, rruns), at: clampInt(d.at, 0, 1e14),
     def, dpow: teamPower(def), glory: d.glory == null ? GLORY0 : clampInt(d.glory, 0, GLORY_MAX), aw: clampInt(d.aw, 0, 1e9), al: clampInt(d.al, 0, 1e9),
-    xwk: clampInt(d.xwk, 0, 1e7), xs: clampInt(d.xs, 0, 1e7), xt: clampInt(d.xt, 0, EXP_THREAT_MAX), xf: clampInt(d.xf, 0, EXP_FLOORS),
+    rv: clampInt(d.rv, 0, RUNGS), xwk: clampInt(d.xwk, 0, 1e7), xs: clampInt(d.xs, 0, 1e7), xt: clampInt(d.xt, 0, EXP_THREAT_MAX), xf: clampInt(d.xf, 0, EXP_FLOORS),
     xteam: Array.isArray(d.xteam) ? d.xteam.slice(0, 5).filter(k => ownKey(SPECIES, k) && !SPECIES[k].fod) : [],
     log: Array.isArray(d.log) ? d.log.slice(0, ARENA_LOG).map(cleanLogEntry).filter(Boolean) : [],
   };

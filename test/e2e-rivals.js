@@ -1,0 +1,22 @@
+const { open } = require('./web'); const load = require('./load'); const saves = require('./saves')(); const { t, done } = load; const G = load();
+const size = process.argv[2] || 'phone';
+(async () => {
+  const save = JSON.parse(JSON.stringify(saves.vet)); save.settings.speed = 3; save.settings.auto = true; save.riv = { n: 4, w: 4, l: 0, day: '', dn: 0, duels: [] };
+  const g = await open({ size, save }); const p = g.page; await g.start();
+  await p.click('#screen [data-to="rivals"]'); await p.waitForTimeout(500);
+  let o = await g.overflow(); t('ladder fits', !o.length, o); await g.shot('rv-ladder-' + size);
+  t('text', !/undefined|NaN/.test(await p.innerText('#screen')));
+  await p.locator('.rv-rung.won').first().click(); await p.waitForTimeout(300); o = await g.overflow(); t('sheet fits', !o.length, o); await g.closeModals();
+  await p.locator('[data-act="rv-fight"]').first().click(); await p.waitForSelector('#battle'); await p.waitForTimeout(400); await g.shot('rv-fight-' + size);
+  await p.waitForSelector('.res-title', { timeout: 40000 }); await p.waitForTimeout(200); await g.shot('rv-result-' + size); t('won', /RIVAL DEFEATED/.test(await p.innerText('.res-title')), await p.innerText('.res-title'));
+  await g.closeModals(); await p.waitForTimeout(300); t('parting line', !(await p.locator('#story').getAttribute('hidden')) !== null && /MOTH/.test(await p.innerText('#story'))); await p.waitForTimeout(500); await g.shot('rv-story-' + size); await p.click('#story [data-skip]');
+  await p.waitForTimeout(300); t('progress', (await g.save()).riv.n === 5);
+  await p.click('[data-tab="duel"]'); await p.waitForTimeout(200); o = await g.overflow(); t('duel tab fits', !o.length, o); await g.shot('rv-duel-' + size);
+  const code = await p.inputValue('#rv-mine'); t('own code valid', !G.readDuelCode(code).err);
+  await p.click('[data-act="rv-copy"]'); await p.waitForTimeout(100); t('copied', (await p.evaluate(() => navigator.clipboard.readText())) === code);
+  await p.fill('#rv-in', 'garbage'); await p.click('[data-act="rv-read"]'); t('error shown', /No duel code/.test(await p.innerText('#rv-err')));
+  await p.fill('#rv-in', 'Try me! ' + G.makeDuelCode([{ sp: 'ashpup', lv: 12 }, { sp: 'polyp', lv: 9 }], '<img src=x onerror=window.__pwn=1>')); await p.click('[data-act="rv-read"]'); await p.waitForTimeout(200); await g.shot('rv-sheet-' + size);
+  await p.check('#rv-eq'); await p.click('[data-act="rv-duel"]'); await p.waitForSelector('.res-title', { timeout: 30000 }); t('duel result', /DUEL/.test(await p.innerText('.res-title'))); await g.closeModals(); await p.waitForTimeout(300);
+  t('duel recorded', await p.locator('[data-act="rv-again"]').count() === 1); t('no injection', !(await p.evaluate(() => window.__pwn)));
+  t('no errors', !g.errors.length, g.errors.slice(0, 3)); await g.close(); done('e2e-rivals ' + size);
+})().catch(e => { console.error(String(e).slice(0, 900)); process.exit(1); });

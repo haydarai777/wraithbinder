@@ -146,7 +146,7 @@ saveHooks.push(() => Social.queue());
 /* ---------- screen ---------- */
 function socialStatusNote() {
   if (Social.state === 'connecting') return `<div class="panel sb-note"><b>Tuning the Signal Board…</b><p class="muted">Connecting to the shared board.</p></div>`;
-  if (!Social.live()) return `<div class="panel sb-note"><b>The Signal Board is offline here</b><p class="muted">Rankings and showcases are shared through the Claude page this game is published on, so they need you to open it in Claude while signed in. Everything else in the game works as usual.</p></div>`;
+  if (!Social.live()) return `<div class="panel sb-note"><b>The Signal Board is offline here</b><p class="muted">Rankings and showcases are shared through the Claude page this game is published on, so they need you to open it in Claude while signed in. Everything else in the game works as usual.</p><div class="row"><button type="button" class="btn small" data-act="go" data-to="rivals">${ico('sword', 'el-ico')} Rival Ladder & Duel Codes</button></div></div>`;
   const notes = [];
   if (Social.slow) notes.push('The board is slow to answer. What you see may be out of date.');
   if (Social.canWrite === false) notes.push(Social.quota ? 'The shared board is full, so your entry could not be saved.' : 'You can read the board, but this page does not let your account post to it. Ask the page owner for Contributor access to appear here.');
@@ -247,7 +247,7 @@ function arenaTab() {
     <div class="sec-head"><h3>Challengers</h3><span class="eyebrow">Closest to your power</span></div>
     ${list == null ? '<div class="empty-note">Looking for defense formations…</div>'
       : opps.length ? `<div class="sb-list">${opps.map(p => arRowHTML(p, myPow)).join('')}</div>`
-      : '<div class="empty-note">No other Binder has uploaded a defense yet. Upload yours so they have someone to fight.</div>'}
+      : '<div class="empty-note">No other Binder has uploaded a defense yet. Upload yours so they have someone to fight.<br><button type="button" class="btn small" data-act="go" data-to="rivals" style="margin-top:10px">Fight the Rival Ladder</button></div>'}
     ${a.log.length ? `<div class="sec-head"><h3>Your recent fights</h3></div><div class="ar-log">${a.log.slice(0, 6).map(e => `<span class="${e.w ? 'good' : 'bad'}">${e.w ? 'Won' : 'Lost'} vs ${esc(nameOf(e.d))} · ${e.g >= 0 ? '+' : ''}${e.g} Glory · ${agoText(e.t)}</span>`).join('')}</div>` : ''}
     ${stand.length ? `<div class="sec-head"><h3>Glory standings</h3></div><div class="sb-list">${stand.map((p, i) => `<button type="button" class="sb-row${p.id === Social.uid ? ' me' : ''}" data-act="${p.id === Social.uid ? 'sb-profile' : 'ar-opp'}" data-id="${esc(p.id)}">
         <span class="sb-pos${i < 3 ? ' m' + (i + 1) : ''}">${i + 1}</span><span class="sb-av">${(p.def[0] || p.top[0]) ? artImg((p.def[0] || p.top[0]).sp, { cls: 'px' }) : ''}</span>
@@ -307,7 +307,7 @@ function profileHTML(p) {
   return `<div class="sb-prof">
       <div class="sb-prof-head">${lead ? artImg(lead, { cls: 'px' }) : ''}<div class="stack" style="gap:4px;min-width:0"><span class="eyebrow">${me ? 'Your showcase' : 'Binder'}</span><h2>${esc(p.name)}</h2>
         <div class="row" style="gap:6px"><span class="chip amber">Rank ${p.rank}</span><span class="chip">${p.coll}/${SPECIES_LIST.length} bound</span><span class="chip">${p.cards} Wraiths</span></div></div></div>
-      <dl class="kv"><dt>Victories</dt><dd>${fmt(p.wins)}</dd><dt>Rift damage this week</dt><dd>${p.rwk === wk ? fmt(p.rdmg) : '0'}</dd><dt>Best single run</dt><dd>${p.rwk === wk ? fmt(p.rbest) : '0'}</dd><dt>Rift bosses sealed</dt><dd>${p.rwk === wk ? p.rkills : 0}</dd></dl>
+      <dl class="kv"><dt>Victories</dt><dd>${fmt(p.wins)}</dd><dt>Rift damage this week</dt><dd>${p.rwk === wk ? fmt(p.rdmg) : '0'}</dd><dt>Best single run</dt><dd>${p.rwk === wk ? fmt(p.rbest) : '0'}</dd><dt>Rift bosses sealed</dt><dd>${p.rwk === wk ? p.rkills : 0}</dd><dt>Expedition this week</dt><dd>${p.xwk === wk ? fmt(p.xs) : '0'}</dd><dt>Rival Ladder</dt><dd>${p.rv}/${RUNGS}</dd></dl>
       <div class="eyebrow">Five strongest Wraiths</div>
       ${p.top.length ? `<div class="wgrid sb-top">${p.top.map(c => cardHTML(c, { act: 'idx', noNew: true })).join('')}</div>` : '<p class="muted">No Wraiths shared yet.</p>'}
       ${p.def.length ? `<div class="eyebrow">Arena defense · Glory ${fmt(p.glory)} · ${p.aw}W ${p.al}L</div>${miniTeam(p.def)}${!me ? `<button type="button" class="btn small" data-act="ar-opp" data-id="${esc(p.id)}">${ico('sword', 'el-ico')} Challenge in the Arena</button>` : ''}` : ''}

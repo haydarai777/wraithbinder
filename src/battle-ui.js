@@ -63,7 +63,7 @@ const Battle = {
     document.addEventListener('keydown', this.keyH);
     this.resizeH = () => this.scene && this.scene.resize();
     window.addEventListener('resize', this.resizeH);
-    this.banner(b.waves.length > 1 ? `Wave 1 / ${b.waves.length}` : b.kind === 'rift' ? 'Rift breach' : this.arena ? 'Arena duel' : 'Engage', 'big');
+    this.banner(b.waves.length > 1 ? `Wave 1 / ${b.waves.length}` : b.kind === 'rift' ? 'Rift breach' : this.arena ? 'Arena duel' : b.kind === 'rival' ? SPEAKERS[b.meta.who].n : b.kind === 'duel' ? b.meta.name : 'Engage', 'big');
     if (!S.tut.b1 && b.kind === 'quest') { this.hintStep = 0; this.hint(); }
     else if (this.auto) setTimeout(() => this.autoTurn(), 900);
   },
@@ -308,7 +308,7 @@ const Battle = {
     const body = Modal.open(`<h2>Paused</h2><p class="muted">${esc(this.b.title)} · Wave ${this.b.wave + 1}/${this.b.waves.length}</p>${battleBonusHTML(this.b)}
       <div class="list"><button type="button" class="btn primary wide" data-m="resume">Resume</button>
       <button type="button" class="btn wide" data-m="guide">How to play</button>
-      <button type="button" class="btn danger wide" data-m="retreat">Retreat${this.b.kind === 'rift' ? ' (keeps damage dealt)' : this.arena ? ' (counts as a loss)' : this.b.kind === 'exp' ? ' (ends the expedition)' : ' (stamina is not refunded)'}</button></div>`, { onClose: () => this.resumeAuto() });
+      <button type="button" class="btn danger wide" data-m="retreat">Retreat${this.b.kind === 'rift' ? ' (keeps damage dealt)' : this.arena ? ' (counts as a loss)' : this.b.kind === 'exp' ? ' (ends the expedition)' : this.b.kind === 'rival' || this.b.kind === 'duel' ? ' (counts as a loss)' : ' (stamina is not refunded)'}</button></div>`, { onClose: () => this.resumeAuto() });
     body.addEventListener('click', e => {
       const b = e.target.closest('[data-m]');
       if (!b) return;
@@ -365,7 +365,7 @@ const Battle = {
       await this.wait(500);
     }
     if (b.over) {
-      if (b.over === 'lose' && b.kind !== 'rift' && b.kind !== 'exp' && !this.arena) { this.busy = false; this.reviveOffer(); return; }
+      if (b.over === 'lose' && !['rift', 'exp', 'rival', 'duel'].includes(b.kind) && !this.arena) { this.busy = false; this.reviveOffer(); return; }
       await this.wait(600);
       this.finish();
       return;
@@ -587,7 +587,7 @@ const Battle = {
         }
         case 'flee': { const en = this.enemyEl(e.j); this.float(en, 'FLED', 'res', -30); if (en) en.classList.add('fled'); await this.wait(260); break; }
         case 'defeat': this.banner('Formation down', 'big lose'); Sound.play('lose'); await this.wait(900); break;
-        case 'timeout': this.banner('Rift collapsing', 'big'); await this.wait(900); break;
+        case 'timeout': this.banner(b.kind === 'rift' ? 'Rift collapsing' : 'Time is up', 'big'); await this.wait(900); break;
       }
     }
   },

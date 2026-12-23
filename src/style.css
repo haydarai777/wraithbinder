@@ -299,7 +299,7 @@ p { margin: 0; }
 /* ---------- story ---------- */
 #story { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; justify-content: flex-end; background: #06080b; padding: 0 var(--gut-r) max(18px, env(safe-area-inset-bottom, 0px)) var(--gut-l); cursor: pointer; overflow: hidden; }
 #story.narration { justify-content: center; }
-.dlg { position: relative; max-width: 560px; width: 100%; margin: 0 auto; background: linear-gradient(180deg, #1c252c, #12181d); box-shadow: inset 0 0 0 1px var(--line); clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); padding: 16px 18px 18px; min-height: 120px; }
+.dlg { position: relative; box-sizing: border-box; max-width: 560px; width: 100%; margin: 0 auto; background: linear-gradient(180deg, #1c252c, #12181d); box-shadow: inset 0 0 0 1px var(--line); clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); padding: 16px 18px 18px; min-height: 120px; }
 #story.narration .dlg { background: rgba(6, 8, 11, 0.55); box-shadow: none; text-align: center; }
 .dlg .who { font: 700 13px var(--f-head); letter-spacing: 0.18em; margin-bottom: 6px; }
 .dlg .txt { font-size: 18px; line-height: 1.5; max-width: 65ch; }
