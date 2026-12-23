@@ -38,7 +38,7 @@ const Battle = {
     this.buildEnemies();
     this.renderTeam();
     this.renderHud();
-    this.log(`<span class="hl">${esc(b.title)}</span>`);
+    this.log(`<span class="hl">${esc(b.title)}</span>${b.reso.length ? ` · Resonance: ${b.reso.map(r => esc(r.n)).join(', ')}` : ''}`);
     root.addEventListener('click', e => {
       const btn = e.target.closest('[data-b]');
       if (btn) { this.control(btn.dataset.b, btn); return; }
@@ -162,7 +162,7 @@ const Battle = {
     $$('i', pe).forEach(i => { i.style.flex = '1'; i.style.width = 'auto'; });
     this.$('#b-sptxt').textContent = `${sp}/${b.spMax}`;
     const ct = this.$('#b-chgtxt');
-    if (ct) ct.textContent = `+${Math.min(b.spMax - sp, Math.max(1, Math.round(b.spMax * TUNE.chargeSp)))} SP · −${Math.round(TUNE.chargeGuard * 100)}% DMG`;
+    if (ct) ct.textContent = `+${Math.min(b.spMax - sp, chargeGain(b))} SP · −${Math.round(TUNE.chargeGuard * 100)}% DMG`;
     const t = b.ts, o = [];
     if (this.braceShow) o.push(`<span class="est good">BRACED −${Math.round(TUNE.chargeGuard * 100)}%</span>`);
     if (t.guard > 0) o.push(`<span class="est good">GUARD ${Math.round(t.guardPct * 100)}% · ${t.guard}</span>`);
@@ -305,7 +305,7 @@ const Battle = {
   menu() {
     if (this.busy) return;
     let confirmRetreat = false;
-    const body = Modal.open(`<h2>Paused</h2><p class="muted">${esc(this.b.title)} · Wave ${this.b.wave + 1}/${this.b.waves.length}</p>
+    const body = Modal.open(`<h2>Paused</h2><p class="muted">${esc(this.b.title)} · Wave ${this.b.wave + 1}/${this.b.waves.length}</p>${battleBonusHTML(this.b)}
       <div class="list"><button type="button" class="btn primary wide" data-m="resume">Resume</button>
       <button type="button" class="btn wide" data-m="guide">How to play</button>
       <button type="button" class="btn danger wide" data-m="retreat">Retreat${this.b.kind === 'rift' ? ' (keeps damage dealt)' : this.arena ? ' (counts as a loss)' : ' (stamina is not refunded)'}</button></div>`, { onClose: () => this.resumeAuto() });
@@ -313,7 +313,7 @@ const Battle = {
       const b = e.target.closest('[data-m]');
       if (!b) return;
       if (b.dataset.m === 'resume') Modal.close();
-      else if (b.dataset.m === 'guide') { Modal.close(); Modal.open(`<h2>How to Play</h2>${GUIDE.slice(1, 7).map(([h, p]) => `<div class="panel"><h3 style="color:var(--amber-hi)">${esc(h)}</h3><p>${esc(p)}</p></div>`).join('')}<button type="button" class="btn primary wide" data-act="modal-close">Back to battle</button>`, { onClose: () => this.resumeAuto() }); }
+      else if (b.dataset.m === 'guide') { Modal.close(); Modal.open(`<h2>How to Play</h2>${GUIDE.slice(1, 10).map(([h, p]) => `<div class="panel"><h3 style="color:var(--amber-hi)">${esc(h)}</h3><p>${esc(p)}</p></div>`).join('')}<button type="button" class="btn primary wide" data-act="modal-close">Back to battle</button>`, { onClose: () => this.resumeAuto() }); }
       else if (b.dataset.m === 'retreat') {
         if (!confirmRetreat) { confirmRetreat = true; b.textContent = 'Tap again to retreat'; return; }
         Modal.close();
@@ -493,6 +493,19 @@ const Battle = {
           break;
         }
         case 'sp': { this.renderHud(undefined, e.sp); if (e.gain) this.float(this.$('.tsp'), '+' + e.gain + ' SP', 'sp', -4); break; }
+        case 'react': {
+          const en = this.enemyEl(e.j);
+          this.banner(e.name, 'react');
+          this.fxAt(en, 'burst', '#fff2b0');
+          this.sparks(en, '#ffd35a', 14);
+          Sound.play('crit');
+          this.refreshEnemyMeta();
+          this.log(`Reaction: <span class="hl">${esc(e.name)}</span>`);
+          act = null;
+          await this.wait(320);
+          break;
+        }
+        case 'phoenix': this.banner('Phoenix Ash', 'big'); this.renderHud(e.hp); Sound.play('reveal5'); this.flash(); await this.wait(700); break;
         case 'charge': {
           this.braceShow = true;
           this.banner('Charge', 'skill');

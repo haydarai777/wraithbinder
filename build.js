@@ -3,8 +3,8 @@
 const fs = require('fs');
 const path = require('path');
 const src = f => fs.readFileSync(path.join(__dirname, 'src', f), 'utf8');
-const CSS = ['style.css', 'battle.css', 'ornate.css'];
-const JS = ['data.js', 'vouchers.js', 'engine.js', 'game.js', 'realism.js', 'art-core.js', 'sprites.js', 'fx.js', 'orn.js', 'audio.js', 'portraits.js', 'ui.js', 'battle-ui.js', 'social.js', 'main.js'];
+const CSS = ['style.css', 'battle.css', 'ornate.css', 'modes.css'];
+const JS = ['data.js', 'vouchers.js', 'mods.js', 'engine.js', 'game.js', 'realism.js', 'art-core.js', 'sprites.js', 'fx.js', 'orn.js', 'audio.js', 'portraits.js', 'ui.js', 'battle-ui.js', 'social.js', 'modes-ui.js', 'main.js'];
 const css = CSS.map(src).join('\n');
 const js = JS.map(f => `/* ---- ${f} ---- */\n` + src(f)).join('\n;\n');
 const wrapped = `(function(){'use strict';\n${js}\n})();`;

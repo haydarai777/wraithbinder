@@ -35,7 +35,7 @@ function newState(name) {
     cards: [], nextUid: 1,
     decks: [[], [], []], deck: 0,
     q: {}, seen: {}, ach: {}, logsSeen: {},
-    stats: { wins: 0, battles: 0, summons: 0, fusions: 0, evolves: 0, overclocks: 0, skills: 0, maxChain: 1, fullChorus: 0, maxHit: 0, reorders: 0, allies: 0, supports: 0, rifts: 0, ops: 0, logins: 0, kills: 0, enchants: 0, maxEnch: 0, maxGrade: 0, library: 0, maxLv: 0, leaderRolls: 0, vouchers: 0 },
+    stats: { wins: 0, battles: 0, summons: 0, fusions: 0, evolves: 0, overclocks: 0, skills: 0, maxChain: 1, fullChorus: 0, maxHit: 0, reorders: 0, allies: 0, supports: 0, rifts: 0, ops: 0, logins: 0, kills: 0, enchants: 0, maxEnch: 0, maxGrade: 0, library: 0, maxLv: 0, leaderRolls: 0, vouchers: 0, reactions: 0, resonances: 0 },
     login: { last: '', streak: 0 },
     daily: { date: '', free: false },
     allyCd: {},
@@ -464,6 +464,8 @@ function finishBattle(b) {
   S.stats.supports += b.stats.supports;
   S.stats.kills += b.stats.kills;
   if (b.stats.fullChorus) S.stats.fullChorus = 1;
+  S.stats.reactions += b.stats.reactions || 0;
+  S.stats.resonances = Math.max(S.stats.resonances, (b.reso || []).length);
   const bpSupport = b.stats.supports * 5 + (b.meta.allyId ? 20 : 0);
   if (b.kind === 'rift') return finishRift(b, out, bpSupport);
   if (b.kind === 'arena') return finishArena(b, out);
@@ -695,18 +697,8 @@ function cleanLogEntry(e) {
   if (!e || typeof e !== 'object' || typeof e.d !== 'string' || !/^[A-Za-z0-9_\-.~:@+]{1,80}$/.test(e.d)) return null;
   return { d: e.d, w: e.w ? 1 : 0, t: clampInt(e.t, 0, 1e14), g: clampInt(e.g, -64, 64) };
 }
-// the defender's formation as enemies: real card stats with their leader skills applied, like buildTeam does
-function arenaWave(def) {
-  const leaders = def.length ? leadersOf(def[0]) : [];
-  return def.map((c, i) => {
-    const st = Object.assign({}, cardStats(c));
-    for (const ld of leaders) {
-      if (ld.els && !ld.els.includes(SPECIES[c.sp].el)) continue;
-      st.hp = Math.round(st.hp * (1 + (ld.hp || 0))); st.atk = Math.round(st.atk * (1 + (ld.atk || 0))); st.psi = Math.round(st.psi * (1 + (ld.psi || 0)));
-    }
-    return { sp: c.sp, lv: c.lv, st, pvp: true, lead: i === 0, oc: c.oc || 0 };
-  });
-}
+// the defender's formation as enemies: real card stats with their leader skills and Resonance applied, like buildTeam does
+const arenaWave = def => enemyFormation(def);
 function gloryDelta(mine, theirs, won) {
   const expect = 1 / (1 + Math.pow(10, (theirs - mine) / 400));
   return Math.round(32 * ((won ? 1 : 0) - expect));
@@ -931,6 +923,58 @@ function doEvolve(uid) {
   saveGame();
   return { from, to: q.to, first, card };
 }
+/* ---------- growth advisor: what to do next with the cards you own ---------- */
+const VAULT_DAY = { blaze: 'Mondays', tide: 'Tuesdays', grove: 'Wednesdays', radiant: 'Thursdays', umbral: 'Fridays' };
+// where each missing evolution material comes from, in the player's words
+function evoSource(k) {
+  if (k === 'lv') return 'Fuse Cocoons and spare ★1 Wraiths into it, or bring it to battles.';
+  if (k === 'cat') return 'Helix Vault (Special Ops) on its element day or at the weekend.';
+  if (k === 'serum') return 'Inner Vault and deeper, Sector Wardens, Anomaly Rift milestones.';
+  if (k === 'code') return 'Anomaly Rift kills, Sector 3+ Wardens, achievements, the Abyss Vault.';
+  return 'Any battle. Special Ops pay the most.';
+}
+// EXP this card still needs to reach a level
+function expNeeded(card, lv) {
+  let t = -card.exp;
+  for (let l = card.lv; l < Math.min(lv, maxLevelOf(card)); l++) t += expToNext(l);
+  return Math.max(0, Math.round(t));
+}
+function fuseSpares(base) {   // material the player can feed without regret: Cocoons and unlocked ★1 Wraiths
+  return S.cards.filter(c => canUseAsMaterial(c, base.uid) && c.sp !== base.sp && (SPECIES[c.sp].fod || SPECIES[c.sp].r === 1)).sort((a, b) => fodderValue(b) - fodderValue(a));
+}
+function growthPlan() {
+  const deck = new Set(S.decks[S.deck]);
+  const rank = c => (deck.has(c.uid) ? 1e6 : 0) + SPECIES[c.sp].r * 1e4 + c.lv * 100;
+  const best = new Map();   // one entry per species: the strongest copy
+  for (const c of S.cards) {
+    if (SPECIES[c.sp].fod || !SPECIES[c.sp].evo) continue;
+    const o = best.get(c.sp);
+    if (!o || rank(c) > rank(o)) best.set(c.sp, c);
+  }
+  const ready = [], level = [], mats = [];
+  for (const c of [...best.values()].sort((a, b) => rank(b) - rank(a))) {
+    const q = evoRequirements(c), chk = evoCheck(c);
+    if (chk.ok) { ready.push({ c, q }); continue; }
+    const needLv = c.lv < q.lv;
+    const lack = [];
+    if ((S.items[q.catKey] || 0) < q.cat) lack.push('cat');
+    if ((S.items.serum || 0) < q.serum) lack.push('serum');
+    if ((S.items.code || 0) < q.code) lack.push('code');
+    if (S.cr < q.cr) lack.push('cr');
+    if (needLv && !lack.length) level.push({ c, q, exp: expNeeded(c, q.lv) });
+    else mats.push({ c, q, lack: (needLv ? ['lv'] : []).concat(lack) });
+  }
+  level.sort((a, b) => a.exp - b.exp);   // the quickest evolution first
+  const refine = [];
+  const seen = new Set();
+  for (const c of S.cards.slice().sort((a, b) => rank(b) - rank(a))) {
+    if (SPECIES[c.sp].fod || seen.has(c.sp) || (c.oc || 0) >= REFINE_MAX) continue;
+    seen.add(c.sp);
+    const n = refineOptions(c).length;
+    if (n) refine.push({ c, n });
+  }
+  return { ready, level, mats, refine };
+}
 function releaseValue(c) { const s = SPECIES[c.sp]; return Math.round(50 * s.r * (1 + c.lv / 10) * (s.fod ? 0.5 : 1)); }
 function doRelease(uids) {
   const list = uids.map(cardByUid).filter(Boolean);
@@ -1061,6 +1105,36 @@ function setDeckSlot(deckIdx, slot, uid) {
   saveGame();
   return clean;
 }
+// how strong a formation is once leader skill and Resonance are counted
+function formationValue(cards) {
+  if (!cards.length) return 0;
+  const fx = teamEffects(cards), m = fx.mods;
+  let v = 0;
+  cards.forEach((c, i) => {
+    const st = cardStats(c), f = fx.factor(c.sp, i, cards.length, false);
+    v += st.hp * 0.3 * f.hp / (1 - Math.max(0, m.guard)) + st.atk * f.atk + st.psi * f.psi;
+  });
+  const healer = cards.some(c => { const sk = SKILLS[SPECIES[c.sp].skill]; return sk.fx && sk.fx.heal && !sk.p; });
+  return v * (healer ? 1.12 : 1) * (1 + m.crit * 0.5 + m.sp * 0.05 + m.heal * 1.5 + m.skill * 0.5 + (m.dot + m.healUp + m.shieldUp + m.stun + m.react) * 0.06);
+}
+// swap single cards while that makes the formation (with its Resonance) stronger and still affordable
+function tuneTeam(items, pool, cap) {
+  const lead = list => { const l = list.slice().sort((a, b) => powerOf(b) - powerOf(a)); const i = l.findIndex(c => leaderOf(c).id !== 'none'); if (i > 0) l.unshift(l.splice(i, 1)[0]); return l; };
+  let cur = lead(items), val = formationValue(cur);
+  for (let pass = 0; pass < 6; pass++) {
+    let next = null;
+    for (let i = 0; i < cur.length; i++) for (const c of pool) {
+      if (cur.includes(c)) continue;
+      const t = cur.slice(); t[i] = c;
+      if (t.reduce((a, x) => a + SPECIES[x.sp].cost, 0) > cap) continue;
+      const l = lead(t), v = formationValue(l);
+      if (v > val * 1.005) { val = v; next = l; }
+    }
+    if (!next) break;
+    cur = next;
+  }
+  return cur;
+}
 function autoBuildDeck(deckIdx) {
   // knapsack: maximise team value under the cost cap with at most 5 Wraiths
   const cap = deckCostMax();
@@ -1089,7 +1163,7 @@ function autoBuildDeck(deckIdx) {
     if (!best || score > best.score) best = { score, items: e.items };
   }
   if (!best) { S.decks[deckIdx] = []; saveGame(); return []; }
-  let team = best.items.slice().sort((a, b) => powerOf(b) - powerOf(a));
+  let team = tuneTeam(best.items, pool, cap).sort((a, b) => powerOf(b) - powerOf(a));
   // leader: strongest Wraith with a leader skill; group same elements for chains; healer goes last
   let li = team.findIndex(c => extraLeaderOf(c));   // a Wraith with two leader skills leads
   if (li < 0) li = team.findIndex(c => leaderOf(c).id !== 'none');

@@ -409,6 +409,7 @@ function homeTip() {
   let btn = '';
   if (questRec(1, 0).c > 0 && !t.summoned && S.ae >= 45) { msg = 'The summoning terminal is charged. Spend 45 Aether on a Prime Summon ×10 to wake ten Rare-or-better Wraiths.'; btn = `<button type="button" class="btn small primary" data-act="go" data-to="summon">Open Summon</button>`; }
   else if (t.summoned && !t.decked) { msg = 'New Wraiths answered the call. Put them in your formation: Wraiths → Deck → Auto-build, or place them yourself.'; btn = `<button type="button" class="btn small primary" data-act="go" data-to="wraiths">Edit Deck</button>`; }
+  else if (evoTip()) { const e = evoTip(); msg = e.msg; btn = e.btn; }
   else if (S.pendingRank > 0) { msg = 'You ranked up. Choose how to grow.'; btn = `<button type="button" class="btn small primary" data-act="rank-choice">Choose</button>`; }
   else msg = TIPS[Math.floor(Date.now() / 20000) % TIPS.length];
   return `<div class="panel echo"><div class="echo-dot"></div><div class="stack" style="gap:6px"><b>ECHO</b><p>${esc(msg)}</p>${btn ? `<div>${btn}</div>` : ''}</div></div>`;
@@ -493,6 +494,7 @@ SCREENS.deploy = p => {
     <div class="deck-row">${[0, 1, 2, 3, 4].map(i => deck[i] ? cardHTML(deck[i], { act: 'card', lead: i === 0, noNew: true }) : emptySlot('Empty')).join('')}</div>
     <div class="costbar ${cost > cmax ? 'over' : ''}"><span>Cost ${cost}/${cmax}</span><div class="bar"><i style="width:${Math.min(100, 100 * cost / cmax)}%"></i></div><button type="button" class="btn ghost small" data-act="go" data-to="wraiths">Edit</button></div>
     ${deck[0] ? `<small class="muted">${leadersOf(deck[0]).map((l, k) => `Leader skill ${k ? 'II' : 'I'}: <b>${esc(l.n)}</b> — ${esc(leaderDesc(l))}`).join('<br>') || 'No leader skill.'}</small>` : ''}
+    ${resoLine(deck)}
     <button type="button" class="btn primary big wide" data-act="deploy-go">${ico('sword')} Deploy${staCost ? `<span class="cost-pill">−${staCost} STA</span>` : `<span class="cost-pill">1 charge</span>`}</button>
   </div>`;
 };
@@ -501,8 +503,8 @@ SCREENS.deploy = p => {
 SCREENS.wraiths = () => {
   const tab = UI.wtab;
   return `<div class="stack">
-    <div class="seg">${[['deck', 'Deck'], ['coll', 'Collection'], ['fuse', 'Fusion']].map(([k, n]) => `<button type="button" class="${tab === k ? 'on' : ''}" data-act="wtab" data-tab="${k}">${n}</button>`).join('')}</div>
-    ${tab === 'deck' ? deckTab() : tab === 'coll' ? collTab() : fuseTab()}
+    <div class="seg">${[['deck', 'Deck'], ['coll', 'Collection'], ['fuse', 'Fusion'], ['grow', 'Growth']].map(([k, n]) => `<button type="button" class="${tab === k ? 'on' : ''}" data-act="wtab" data-tab="${k}">${n}</button>`).join('')}</div>
+    ${tab === 'deck' ? deckTab() : tab === 'coll' ? collTab() : tab === 'grow' ? growTab() : fuseTab()}
   </div>`;
 };
 function deckTab() {
@@ -516,6 +518,7 @@ function deckTab() {
     <div class="deck-row" id="deckrow">${[0, 1, 2, 3, 4].map(i => d[i] ? cardHTML(d[i], { act: false, lead: i === 0, noNew: true }) : emptySlot('+ Add', `data-slot="${i}"`)).join('')}</div>
     <div class="costbar ${cost > cmax ? 'over' : ''}"><span>Cost ${cost}/${cmax}</span><div class="bar"><i style="width:${Math.min(100, 100 * cost / cmax)}%"></i></div><span>PWR ${fmt(power)}</span></div>
     ${lead ? leaderBoxes(lead) : ''}
+    ${resoPanel(d)}
     ${chainPreview(d)}
     <div class="row">${di === S.deck ? '<span class="chip good">Active formation</span>' : `<button type="button" class="btn small" data-act="deck-activate" data-i="${di}">Use this formation</button>`}
       <span class="grow"></span><button type="button" class="btn small" data-act="deck-auto" data-i="${di}">Auto-build</button><button type="button" class="btn ghost small" data-act="deck-clear" data-i="${di}">Clear</button></div>`;
@@ -553,7 +556,7 @@ function collTab() {
     <div class="row">${rel ? `<span class="muted">${UI.relSel.length} selected · +${fmt(UI.relSel.map(cardByUid).filter(Boolean).reduce((a, c) => a + releaseValue(c), 0))} Credits</span><span class="grow"></span>
       <button type="button" class="btn small danger" data-act="release-do" ${UI.relSel.length ? '' : 'disabled'}>Release</button><button type="button" class="btn ghost small" data-act="release-mode">Cancel</button>`
       : `<span class="muted" style="font-size:13px">Tap a Wraith for details.</span><span class="grow"></span><button type="button" class="btn ghost small" data-act="release-mode">Release mode</button>`}</div>
-    ${list.length ? `<div class="wgrid">${list.map(c => cardHTML(c, rel ? { act: 'rel-pick', sel: UI.relSel.includes(c.uid), dis: c.lock || inAnyDeck(c.uid), tag: inAnyDeck(c.uid) ? 'DECK' : '', tagCls: 'deck' } : { tag: inAnyDeck(c.uid) ? 'DECK' : '', tagCls: 'deck' })).join('')}</div>` : '<div class="empty-note">No Wraiths match this filter.</div>'}`;
+    ${list.length ? `<div class="wgrid">${list.map(c => cardHTML(c, rel ? { act: 'rel-pick', sel: UI.relSel.includes(c.uid), dis: c.lock || inAnyDeck(c.uid), tag: inAnyDeck(c.uid) ? 'DECK' : '', tagCls: 'deck' } : { tag: canEvolveNow(c) ? 'EVOLVE' : inAnyDeck(c.uid) ? 'DECK' : '', tagCls: canEvolveNow(c) ? 'evo' : 'deck' })).join('')}</div>` : '<div class="empty-note">No Wraiths match this filter.</div>'}`;
 }
 function fuseTab() {
   const base = UI.fuse.base ? cardByUid(UI.fuse.base) : null;
@@ -619,6 +622,7 @@ function cardDetailHTML(c, o) {
     ${s.fod ? '' : leaderBoxes(c)}
     ${s.fod ? `<div class="skill-box"><div class="sk-h"><b>Fusion fodder</b><span>${fmt(s.fod)} EXP</span></div><p>${s.uni ? 'Counts as every element when fused.' : `Worth +50% when fused into a ${ELEMENTS[s.el].name} Wraith.`}</p></div>` : ''}
     <p class="flavor">${esc(s.flavor)}</p>
+    ${mgmt && evo ? evoPanel(c, evo, chk) : ''}
     ${mgmt && !s.fod ? leaderGachaPanel(c) : ''}
     ${mgmt && !s.fod ? `<div class="panel stack grow-panel" style="gap:10px">
       <div class="row spread"><b class="gp-h">Refine <span class="grade-tag">+${grade}</span> / +${REFINE_MAX}</b>
@@ -631,20 +635,11 @@ function cardDetailHTML(c, o) {
         <button type="button" class="btn small" data-act="detail-enchant" data-uid="${c.uid}" data-n="10" ${enchOk && tomes >= 2 ? '' : 'disabled'}>×10</button>
         <small class="muted">Each tome: +0.5–2% all stats · ${ENCH_CR} Cr</small></div>
     </div>` : ''}
-    ${mgmt && evo ? `<div class="panel stack" style="gap:6px"><div class="sec-head"><h3>Evolution → ${esc(SPECIES[evo.to].name)}</h3><span class="wc-stars" style="color:var(--r${SPECIES[evo.to].r})">${stars(SPECIES[evo.to].r)}</span></div>
-      <div class="req-list">
-        <span class="${c.lv >= evo.lv ? 'ok' : 'no'}">Lv ${evo.lv} (${c.lv >= evo.lv ? 'ready' : 'now ' + c.lv})</span>
-        <span class="${S.items[evo.catKey] >= evo.cat ? 'ok' : 'no'}">${evo.cat} ${ITEMS[evo.catKey].n} (have ${S.items[evo.catKey] || 0})</span>
-        ${evo.serum ? `<span class="${S.items.serum >= evo.serum ? 'ok' : 'no'}">${evo.serum} Mutagen Serum (have ${S.items.serum || 0})</span>` : ''}
-        ${evo.code ? `<span class="${S.items.code >= evo.code ? 'ok' : 'no'}">${evo.code} Primordial Code (have ${S.items.code || 0})</span>` : ''}
-        <span class="${S.cr >= evo.cr ? 'ok' : 'no'}">${fmt(evo.cr)} Credits</span></div>
-      <small class="muted">Evolution keeps the level, grade and enchant, and raises the level cap to ${RAR[SPECIES[evo.to].r].maxLv}.</small></div>` : ''}
     ${!mgmt && evo ? `<small class="muted">Evolves into ${esc(SPECIES[evo.to].name)} (${stars(SPECIES[evo.to].r)}) at Lv ${evo.lv}.</small>` : ''}
     <div class="row">
       <button type="button" class="btn small" data-act="detail-lock" data-uid="${c.uid}"${o.view ? ' data-view="1"' : ''}>${c.lock ? 'Unlock' : 'Lock'}</button>
       ${mgmt && !s.fod ? `<button type="button" class="btn small" data-act="detail-lead" data-uid="${c.uid}">Make leader</button>` : ''}
       ${mgmt && !s.fod && fuseUseful(c) ? `<button type="button" class="btn small" data-act="detail-fuse" data-uid="${c.uid}">Fuse into</button>` : ''}
-      ${mgmt && evo ? `<button type="button" class="btn small ${chk.ok ? 'primary' : ''}" data-act="detail-evolve" data-uid="${c.uid}" ${chk.ok ? '' : 'disabled'}>Evolve</button>` : ''}
     </div>`;
 }
 
@@ -1135,10 +1130,10 @@ const ACT = {
     const base = cardByUid(UI.fuse.base);
     if (!base) return;
     if (base.lv >= maxLevelOf(base)) { toast('This Wraith is at its level cap. Add a duplicate of it to refine it instead.', 'bad'); return; }
-    const cand = S.cards.filter(c => canUseAsMaterial(c, base.uid) && c.sp !== base.sp && (SPECIES[c.sp].fod || SPECIES[c.sp].r === 1)).sort((a, b) => fodderValue(b) - fodderValue(a));
+    const cand = fuseSpares(base);
     const picked = [];
     let exp = 0;
-    const need = (() => { const cap = maxLevelOf(base); let t = -base.exp; for (let l = base.lv; l < cap; l++) t += expToNext(l); return t; })();
+    const need = expNeeded(base, UI.fuse.goal > base.lv ? UI.fuse.goal : maxLevelOf(base));
     for (const c of cand) { if (picked.length >= 10 || exp >= need) break; picked.push(c.uid); exp += fuseExp(base, [c]); }
     UI.fuse.mats = picked;
     if (!picked.length) toast('No cocoons or unlocked ★1 Wraiths to use.', 'bad');

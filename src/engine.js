@@ -129,46 +129,85 @@ function skillKind(sk) {
 }
 
 /* ---------- team & battle setup ---------- */
+// the active skill a card fights with
+function skillOf(card) { return SKILLS[SPECIES[card.sp].skill]; }
+
 function memberFrom(card, ally) {
   const s = SPECIES[card.sp];
-  const st = cardStats(card);
+  const st = card.st || cardStats(card);   // card.st: fixed stats (Expedition: every Wraith fights at the same level)
   return {
     uid: card.uid || ('ally-' + (card.allyId || 'x')), sp: card.sp, name: s.name, el: s.el, r: s.r, lv: card.lv,
-    hp: st.hp, atk: st.atk, psi: st.psi, skill: SKILLS[s.skill], ally: !!ally, allyName: card.allyName || '',
+    hp: st.hp, atk: st.atk, psi: st.psi, skill: skillOf(card), ally: !!ally, allyName: card.allyName || '',
     stun: 0, queued: false, allyUsed: false,
   };
 }
-function buildTeam(cards, allyCard) {
+// Combines leader skills, Resonance and any extra modifier sources (Expedition relics, weekly rules) for a formation.
+// Returns per-member stat factors plus the team-wide record the engine reads as b.mods.
+function teamEffects(cards, extra) {
+  const leaders = cards.length ? leadersOf(cards[0]) : [];
+  const reso = resonanceOf(cards);
+  const src = reso.concat(extra || []);
+  const lm = leaderMods(leaders);
+  const mods = sumMods([lm].concat(src));
+  const kinds = new Set(cards.map(c => SPECIES[c.sp].el)).size;
+  // stat bonus of one member: leader skills, then everything else, added up
+  const factor = (sp, i, n, ally) => {
+    const f = { atk: 0, psi: 0, hp: 0 };
+    for (const m of leaders.concat(src)) {
+      if (m.els && !m.els.includes(SPECIES[sp].el)) continue;
+      if (m.keys && !m.keys.includes(sp)) continue;
+      for (const k in f) f[k] += m[k] || 0;
+    }
+    const pos = (i === 0 ? mods.lead : mods.rest) + (i === n - 1 && i > 0 ? mods.last : 0);
+    if (!ally) { f.atk += pos; f.psi += pos; }
+    const dv = mods.div * kinds;
+    return { atk: Math.max(0.2, 1 + f.atk + dv), psi: Math.max(0.2, 1 + f.psi + dv), hp: Math.max(0.2, 1 + f.hp + dv) };
+  };
+  return { leaders, reso, mods, factor };
+}
+function buildTeam(cards, allyCard, extra) {
   const members = cards.map(c => memberFrom(c, false));
   if (allyCard) members.push(memberFrom(allyCard, true));
-  const leaders = cards.length ? leadersOf(cards[0]) : [];
-  for (const m of members) {
-    let atk = 0, psi = 0, hp = 0;
-    for (const ld of leaders) {
-      if (ld.els && !ld.els.includes(m.el)) continue;
-      atk += ld.atk || 0; psi += ld.psi || 0; hp += ld.hp || 0;
-    }
-    if (atk) m.atk = Math.round(m.atk * (1 + atk));
-    if (psi) m.psi = Math.round(m.psi * (1 + psi));
-    if (hp) m.hp = Math.round(m.hp * (1 + hp));
-  }
-  return { members, mods: leaderMods(leaders), leader: leaders[0] || LEADERS.none, leaders };
+  const fx = teamEffects(cards, extra);
+  members.forEach((m, i) => {
+    const f = fx.factor(m.sp, i, cards.length, m.ally);
+    m.atk = Math.max(1, Math.round(m.atk * f.atk));
+    m.psi = Math.max(1, Math.round(m.psi * f.psi));
+    m.hp = Math.max(1, Math.round(m.hp * f.hp));
+    if (fx.mods.cost && m.skill.c > 0) m.skill = Object.assign({}, m.skill, { c: Math.max(1, m.skill.c - fx.mods.cost) });
+  });
+  return { members, mods: fx.mods, leader: fx.leaders[0] || LEADERS.none, leaders: fx.leaders, reso: fx.reso };
+}
+// the same formation fighting as enemies (Arena, rivals, duels): stats with leader skills and Resonance applied.
+// Enemies do not read team modifiers, so damage reduction is turned into extra HP.
+function enemyFormation(cards, extra) {
+  const fx = teamEffects(cards, extra);
+  return cards.map((c, i) => {
+    const st = c.st || cardStats(c), f = fx.factor(c.sp, i, cards.length, false);
+    return {
+      sp: c.sp, lv: c.lv, pvp: true, lead: i === 0, oc: c.oc || 0, sk: skillOf(c),
+      st: { hp: Math.round(st.hp * f.hp / (1 - Math.max(0, fx.mods.guard))), atk: Math.round(st.atk * f.atk), psi: Math.round(st.psi * f.psi) },
+    };
+  });
 }
 
 function createBattle(opt) {
-  const t = buildTeam(opt.cards, opt.ally);
+  const t = buildTeam(opt.cards, opt.ally, opt.extra);
+  const spMax = Math.max(5, opt.spMax + t.mods.spMax);
   const hpMax = t.members.reduce((a, m) => a + m.hp, 0);
   const b = {
     kind: opt.kind || 'quest', title: opt.title || '', waves: opt.waves, wave: 0,
-    team: t.members, leader: t.leader, leaders: t.leaders, mods: t.mods,
-    teamHp: hpMax, teamHpMax: hpMax,
-    spMax: opt.spMax, sp: opt.spMax, spRegen: TUNE.spRegen + t.mods.sp, charging: false, braced: 0,
+    team: t.members, leader: t.leader, leaders: t.leaders, reso: t.reso, mods: t.mods,
+    teamHp: opt.hpFrac != null ? Math.max(1, Math.min(hpMax, Math.round(hpMax * opt.hpFrac))) : hpMax, teamHpMax: hpMax,
+    spMax, sp: spMax, spRegen: TUNE.spRegen + t.mods.sp, charging: false, braced: 0,
     enemies: [], target: 0, turn: 1, waveTurn: 1,
     ts: { shield: 0, guard: 0, guardPct: 0, atkUp: 0, atkUpPct: 0, regen: 0, regenPct: 0, poison: 0, poisonDmg: 0, seal: 0, weak: 0, exposed: 0 },
-    stats: { dmg: 0, maxHit: 0, skills: 0, maxChain: 1, kills: 0, fullChorus: false, supports: 0, reorders: 0, charges: 0 },
+    stats: { dmg: 0, maxHit: 0, skills: 0, maxChain: 1, kills: 0, fullChorus: false, supports: 0, reorders: 0, charges: 0, reactions: 0, taken: 0 },
     kills: [], over: null, pendingWave: false, support: opt.support || [], turnLimit: opt.turnLimit || 0, revives: 0,
     bg: opt.bg || 'harbor', meta: opt.meta || {},
+    ward: t.mods.ward, phoenix: opt.phoenix != null ? opt.phoenix : t.mods.phoenix, atkCount: 0,
   };
+  if (t.mods.openShield) b.ts.shield = Math.round(hpMax * t.mods.openShield);
   spawnWave(b);
   return b;
 }
@@ -179,22 +218,32 @@ function spawnWave(b) {
   if (!b.enemies[b.target]) b.target = 0;
   b.waveTurn = 1;
   b.pendingWave = false;
+  const md = b.mods;
+  if (md.openBurn || md.openVuln || md.openStun) {
+    const psi = Math.max(...b.team.map(m => m.psi));
+    for (const en of b.enemies) {
+      if (md.openBurn) { en.st.dot = md.openBurn; en.st.dotDmg = Math.round(psi * 0.4 * (1 + md.dot)); }
+      if (md.openVuln) { en.st.vuln = md.openVuln; en.st.vulnPct = 0.25; }
+    }
+    const soft = b.enemies.filter(en => !en.boss && !en.raid);
+    for (let k = 0; k < md.openStun && soft.length; k++) soft.splice(Math.floor(rnd() * soft.length), 1)[0].st.stun = 1;
+  }
 }
 
 function makeEnemy(d) {
   const s = SPECIES[d.sp];
   const st = d.st || statsOf(d.sp, d.lv, 0);
-  const ai = (d.boss || d.raid) ? BOSS_AI[d.sp] : null;
+  const ai = d.ai || ((d.boss || d.raid) ? BOSS_AI[d.sp] : null);
   const am = (d.atkMul || 1) * (ai ? ai.atk : 1) * (d.pvp ? TUNE.pvpAtk : TUNE.enemyAtk);
   let hpMax = Math.round(st.hp * (d.pvp ? TUNE.pvpHp : TUNE.enemyHp) * (d.hpMul || 1) * (ai && !d.raid ? ai.hp : 1));
   if (d.raid) hpMax = d.raidHpMax;
   return {
     sp: d.sp, name: s.name, el: s.el, curEl: s.el, r: s.r, lv: d.lv,
-    boss: !!d.boss, raid: !!d.raid, minion: !!d.minion, cocoon: !!s.fod, pvp: !!d.pvp, lead: !!d.lead, oc: d.oc || 0,
+    boss: !!d.boss, raid: !!d.raid, elite: !!d.elite, title: d.title || '', minion: !!d.minion, cocoon: !!s.fod, pvp: !!d.pvp, lead: !!d.lead, oc: d.oc || 0,
     hp: d.raid ? d.raidHp : hpMax, hpMax,
     atk: Math.max(1, Math.round(st.atk * am)), psi: Math.max(1, Math.round(st.psi * am)),
-    skill: SKILLS[s.skill], cd: rint(1, 3), ai, moveCd: {}, used: {}, charge: null, turnN: 0,
-    st: { stun: 0, stunImm: 0, dot: 0, dotDmg: 0, vuln: 0, vulnPct: 0, harden: 0, atkUp: 0, enraged: 0 },
+    skill: d.sk || SKILLS[s.skill], cd: rint(1, 3), ai, moveCd: {}, used: {}, charge: null, turnN: 0,
+    st: { stun: 0, stunImm: 0, dot: 0, dotDmg: 0, vuln: 0, vulnPct: 0, harden: 0, atkUp: 0, enraged: 0, frac: 0 },
     enrageMult: 1, flee: d.flee || 0, fled: false,
   };
 }
@@ -243,15 +292,22 @@ function setTarget(b, j) {
 /* ---------- damage helpers ---------- */
 function calcDamage(b, el, en, base, chainMul, opt) {
   opt = opt || {};
+  const md = b.mods;
   let em = elemMult(el, en.curEl);
-  if (opt.pierce) em = Math.max(1, em);
-  let dmg = base * em * chainMul;
+  if (em > 1) em += md.adv;
+  if (opt.pierce || md.noRes) em = Math.max(1, em);
+  const hp = b.teamHp / b.teamHpMax;
+  let more = 1 + md.dmg + (opt.skill ? md.skill : 0) + (opt.basic ? md.basic : 0) + (opt.aoe ? md.aoe : 0) + (en.boss || en.raid || en.elite ? md.boss : 0)
+    + (b.waveTurn === 1 ? md.first : 0) + (hp < 0.4 ? md.low : 0) + (hp > 0.8 ? md.high : 0) + (md.ramp ? md.ramp * Math.min(10, b.turn - 1) : 0)
+    + (md.prey && (en.st.dot > 0 || en.st.vuln > 0 || en.st.stun > 0) ? md.prey : 0) + (md.exec && en.hp / en.hpMax < 0.35 ? md.exec : 0);
+  let dmg = base * em * chainMul * Math.max(0.1, more);
   if (b.ts.atkUp > 0) dmg *= 1 + b.ts.atkUpPct;
   if (b.ts.weak > 0) dmg *= 0.7;
   if (en.st.vuln > 0) dmg *= 1 + en.st.vulnPct;
   if (en.st.harden > 0 && !opt.pierce) dmg *= 0.45;
-  const crit = rnd() < TUNE.critBase + b.mods.crit;
-  if (crit) dmg *= 1.5;
+  const crit = en.st.frac > 0 || rnd() < TUNE.critBase + md.crit;
+  if (en.st.frac > 0) en.st.frac--;
+  if (crit) dmg *= 1.5 + md.critDmg;
   dmg *= 0.93 + rnd() * 0.14;
   return { dmg: Math.max(1, Math.round(dmg)), crit, em };
 }
@@ -267,25 +323,36 @@ function damageEnemy(b, j, res, E, src) {
     E({ t: 'kill', j });
     b.stats.kills++;
     b.kills.push({ sp: en.sp, lv: en.lv, boss: en.boss, raid: en.raid, r: en.r });
-    if (!en.raid && TUNE.spKill) { b.sp = Math.min(b.spMax, b.sp + TUNE.spKill); E({ t: 'sp', sp: b.sp }); }
+    killSp(b, en, E);
     en.charge = null;
   }
   return dealt;
 }
 
+function killSp(b, en, E) {
+  const n = TUNE.spKill + b.mods.spKill;
+  if (en.raid || !n) return;
+  b.sp = Math.min(b.spMax, b.sp + n);
+  E({ t: 'sp', sp: b.sp });
+}
 function healTeam(b, amount, E, kind) {
-  amount = Math.round(amount);
+  amount = Math.round(amount * Math.max(0, 1 + b.mods.healUp));
   if (amount <= 0 || b.teamHp <= 0) return 0;
   const before = b.teamHp;
   b.teamHp = Math.min(b.teamHpMax, b.teamHp + amount);
-  E({ t: 'heal', amt: b.teamHp - before, hp: b.teamHp, kind: kind || 'skill' });
+  if (b.teamHp > before || kind !== 'drain') E({ t: 'heal', amt: b.teamHp - before, hp: b.teamHp, kind: kind || 'skill' });
+  const over = amount - (b.teamHp - before);
+  if (b.mods.overheal && over > 0) {
+    const cap = Math.round(b.teamHpMax * 0.4), sh = Math.min(over, Math.max(0, cap - b.ts.shield));
+    if (sh > 0) { b.ts.shield += sh; E({ t: 'shield', shield: b.ts.shield }); }
+  }
   return b.teamHp - before;
 }
 
 function tryStun(b, j, chance, E) {
   const en = b.enemies[j];
   if (!en || en.hp <= 0) return false;
-  let c = chance;
+  let c = chance * (1 + b.mods.stun);
   if (en.boss || en.raid) { if (en.st.stunImm > 0) return false; c *= TUNE.bossStunResist; }
   if (rnd() < c) {
     en.st.stun = 1;
@@ -302,8 +369,42 @@ function doAttack(b, i, m, chainMul, chain, E) {
   const j = currentTarget(b);
   if (j < 0) return;
   E({ t: 'act', i, kind: 'attack', j, chain, st: 'atk', el: m.el });
-  const res = calcDamage(b, m.el, b.enemies[j], m.atk, chainMul);
-  damageEnemy(b, j, res, E, i);
+  const res = calcDamage(b, m.el, b.enemies[j], m.atk, chainMul, { basic: 1 });
+  let dealt = damageEnemy(b, j, res, E, i);
+  if (b.mods.echo && i === 0) {
+    const k = currentTarget(b);
+    if (k >= 0) dealt += damageEnemy(b, k, calcDamage(b, m.el, b.enemies[k], m.atk * b.mods.echo, chainMul, { basic: 1 }), E, i);
+  }
+  if (b.mods.drain) healTeam(b, dealt * b.mods.drain, E, 'drain');
+  if (b.mods.atkSp && ++b.atkCount % b.mods.atkSp === 0) { b.sp = Math.min(b.spMax, b.sp + 1); E({ t: 'sp', sp: b.sp, gain: 1 }); }
+}
+
+/* ---------- status reactions (REACTIONS in mods.js) ----------
+   had: ailments the enemy carried before this skill; got: what the skill just added */
+function reactOn(b, j, m, had, got, E) {
+  const en = b.enemies[j];
+  if (!en || en.hp <= 0) return;
+  const boost = 1 + b.mods.react;
+  const fire = (kind, x) => { b.stats.reactions++; E({ t: 'react', j, kind, name: REACTIONS[kind].n, ...x }); };
+  if (got.dot && had.harden) {
+    en.st.harden = 0;
+    en.st.vuln = Math.max(en.st.vuln, 2); en.st.vulnPct = Math.max(en.st.vulnPct, 0.25);
+    fire('thaw');
+  }
+  if ((got.vuln && had.dot) || (got.dot && had.vuln)) {
+    const dmg = Math.max(1, Math.round(en.st.dotDmg * en.st.dot * 1.5 * boost));
+    en.st.dot = 0; en.st.dotDmg = 0;
+    fire('flashover');
+    damageEnemy(b, j, { dmg, crit: false, em: 1 }, E, 'react');
+  }
+  if ((got.stun && had.vuln) || (got.vuln && had.stun)) {
+    en.st.frac = 3; en.st.harden = 0;
+    fire('shatter');
+  }
+  if ((got.stun && had.dot) || (got.dot && had.stun)) {
+    fire('overload');
+    for (const k of aliveIdx(b)) damageEnemy(b, k, { dmg: Math.max(1, Math.round(m.psi * 1.2 * boost * (0.93 + rnd() * 0.14))), crit: false, em: 1 }, E, 'react');
+  }
 }
 
 function doSkill(b, i, m, chainMul, chain, E) {
@@ -329,19 +430,24 @@ function doSkill(b, i, m, chainMul, chain, E) {
       if (!en || en.hp <= 0) continue;
       let base = stat * sk.p;
       if (fx.execute && en.hp / en.hpMax < 0.35) base *= 2;
-      const res = calcDamage(b, m.el, en, base, chainMul);
+      const res = calcDamage(b, m.el, en, base, chainMul, { skill: 1, aoe: sk.tg === 'all' });
       dealt += damageEnemy(b, j, res, E, i);
       if (en.hp > 0) {
-        if (fx.stun) tryStun(b, j, fx.stun, E);
-        if (fx.dot) { en.st.dot = Math.max(en.st.dot, fx.dot[1]); en.st.dotDmg = Math.max(en.st.dotDmg, Math.round(m.psi * fx.dot[0])); E({ t: 'estatus', j, kind: 'dot' }); }
-        if (fx.vuln) { en.st.vuln = Math.max(en.st.vuln, fx.vuln[1]); en.st.vulnPct = Math.max(en.st.vulnPct, fx.vuln[0]); E({ t: 'estatus', j, kind: 'vuln' }); }
+        const had = { dot: en.st.dot > 0, vuln: en.st.vuln > 0, stun: en.st.stun > 0, harden: en.st.harden > 0 }, got = {};
+        const xt = b.mods.stTurns;
+        if (fx.stun && !had.stun) got.stun = tryStun(b, j, fx.stun, E);
+        else if (fx.stun) tryStun(b, j, fx.stun, E);
+        if (fx.dot) { got.dot = !had.dot; en.st.dot = Math.max(en.st.dot, fx.dot[1] + xt); en.st.dotDmg = Math.max(en.st.dotDmg, Math.round(m.psi * fx.dot[0] * (1 + b.mods.dot))); E({ t: 'estatus', j, kind: 'dot' }); }
+        if (fx.vuln) { got.vuln = !had.vuln; en.st.vuln = Math.max(en.st.vuln, fx.vuln[1] + xt); en.st.vulnPct = Math.max(en.st.vulnPct, fx.vuln[0]); E({ t: 'estatus', j, kind: 'vuln' }); }
+        reactOn(b, j, m, had, got, E);
       }
     }
-    if (fx.drain && dealt > 0) healTeam(b, dealt * fx.drain, E, 'drain');
+    const back = (fx.drain || 0) + b.mods.drain;
+    if (back && dealt > 0) healTeam(b, dealt * back, E, 'drain');
   }
   if (fx.heal) healTeam(b, m.psi * fx.heal, E, 'skill');
   if (fx.regen) { b.ts.regen = Math.max(b.ts.regen, fx.regen[1]); b.ts.regenPct = Math.max(b.ts.regenPct, fx.regen[0]); E({ t: 'tstatus', kind: 'regen' }); }
-  if (fx.shield) { b.ts.shield += Math.round(m.psi * fx.shield); E({ t: 'shield', shield: b.ts.shield }); }
+  if (fx.shield) { b.ts.shield += Math.round(m.psi * fx.shield * (1 + b.mods.shieldUp)); E({ t: 'shield', shield: b.ts.shield }); }
   if (fx.guard) { b.ts.guard = Math.max(b.ts.guard, fx.guard[1]); b.ts.guardPct = Math.max(b.ts.guard > 0 ? b.ts.guardPct : 0, fx.guard[0]); E({ t: 'tstatus', kind: 'guard' }); }
   if (fx.atkUp) { b.ts.atkUp = Math.max(b.ts.atkUp, fx.atkUp[1]); b.ts.atkUpPct = Math.max(b.ts.atkUpPct, fx.atkUp[0]); E({ t: 'tstatus', kind: 'atkUp' }); }
   if (fx.cleanse) { b.ts.poison = 0; b.ts.poisonDmg = 0; b.ts.seal = 0; b.ts.weak = 0; b.ts.exposed = 0; E({ t: 'tstatus', kind: 'cleanse' }); }
@@ -372,10 +478,14 @@ function hitTeam(b, en, j, base, E, o) {
   if (b.ts.exposed > 0) dmg *= 1.25;
   dmg *= 0.92 + rnd() * 0.16;
   dmg = Math.max(1, Math.round(dmg));
+  if (b.ward > 0) { b.ward--; E({ t: 'phit', j, i, dmg: 0, blocked: dmg, em, big: !!o.big, hp: b.teamHp, shield: b.ts.shield, ward: 1 }); return 0; }
+  const full = dmg;
   let blocked = 0;
   if (b.ts.shield > 0) { blocked = Math.min(b.ts.shield, dmg); b.ts.shield -= blocked; dmg -= blocked; }
   b.teamHp = Math.max(0, b.teamHp - dmg);
+  b.stats.taken += dmg;
   E({ t: 'phit', j, i, dmg, blocked, em, big: !!o.big, hp: b.teamHp, shield: b.ts.shield });
+  if (b.mods.thorns && en.hp > 0) damageEnemy(b, j, { dmg: Math.max(1, Math.round(full * b.mods.thorns)), crit: false, em: 1 }, E, 'thorns');
   return dmg;
 }
 
@@ -538,6 +648,21 @@ function enemyAct(b, j, en, E) {
   hitTeam(b, en, j, en.atk, E);
 }
 
+// a fatal blow: Phoenix effects (once) keep the team standing at 35% HP
+function teamDown(b, E) {
+  if (b.teamHp > 0) return false;
+  b.teamHp = 0;
+  if (b.phoenix > 0) {
+    b.phoenix--; b.phoenixUsed = true;
+    b.teamHp = Math.max(1, Math.round(b.teamHpMax * 0.35));
+    b.ts.poison = 0; b.ts.poisonDmg = 0;
+    E({ t: 'phoenix', hp: b.teamHp });
+    return false;
+  }
+  b.over = 'lose';
+  E({ t: 'defeat' });
+  return true;
+}
 function endOfTurn(b, E) {
   if (b.ts.poison > 0 && b.teamHp > 0) {
     const d = Math.max(1, Math.round(b.ts.poisonDmg * (1 - (b.braced || 0))));
@@ -545,6 +670,11 @@ function endOfTurn(b, E) {
     E({ t: 'pdot', dmg: d, hp: b.teamHp });
     b.ts.poison--;
     if (!b.ts.poison) b.ts.poisonDmg = 0;
+  }
+  if (b.mods.bleed && b.teamHp > 1) {
+    const d = Math.min(b.teamHp - 1, Math.max(1, Math.round(b.teamHpMax * b.mods.bleed)));
+    b.teamHp -= d;
+    E({ t: 'pdot', dmg: d, hp: b.teamHp });
   }
   let heal = 0;
   if (b.mods.heal) heal += b.teamHpMax * b.mods.heal;
@@ -568,7 +698,7 @@ function endOfTurn(b, E) {
         E({ t: 'kill', j });
         b.stats.kills++;
         b.kills.push({ sp: en.sp, lv: en.lv, boss: en.boss, raid: en.raid, r: en.r });
-        if (!en.raid && TUNE.spKill) { b.sp = Math.min(b.spMax, b.sp + TUNE.spKill); E({ t: 'sp', sp: b.sp }); }
+        killSp(b, en, E);
         continue;
       }
     }
@@ -603,11 +733,13 @@ function chargePhase(b, E) {
     if (m.stun > 0) m.stun--;
   }
   const before = b.sp;
-  b.sp = Math.min(b.spMax, b.sp + Math.max(1, Math.round(b.spMax * TUNE.chargeSp)));
+  b.sp = Math.min(b.spMax, b.sp + chargeGain(b));
   b.braced = TUNE.chargeGuard;
   b.stats.charges++;
   E({ t: 'charge', gain: b.sp - before, sp: b.sp, guard: b.braced });
+  if (b.mods.chargeHeal) healTeam(b, b.teamHpMax * b.mods.chargeHeal, E, 'skill');
 }
+const chargeGain = b => Math.max(1, Math.round(b.spMax * (TUNE.chargeSp + b.mods.chargeSp)));
 function chargeTurn(b) {
   if (!b || b.over || b.pendingWave) return [];
   b.charging = true;
@@ -679,12 +811,13 @@ function enemyPhaseAndEnd(b, ev, E) {
     const en = b.enemies[j];
     if (en.hp <= 0 || en.fled) continue;
     enemyAct(b, j, en, E);
+    if (b.teamHp <= 0 && b.phoenix > 0) teamDown(b, E);
     if (b.teamHp <= 0) break;
   }
-  if (b.teamHp <= 0) { b.teamHp = 0; b.over = 'lose'; E({ t: 'defeat' }); return ev; }
+  if (teamDown(b, E)) return ev;
   // ----- end of turn -----
   endOfTurn(b, E);
-  if (b.teamHp <= 0) { b.teamHp = 0; b.over = 'lose'; E({ t: 'defeat' }); return ev; }
+  if (teamDown(b, E)) return ev;
   b.turn++;
   b.waveTurn++;
   turnSp(b, E);
