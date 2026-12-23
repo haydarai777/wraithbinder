@@ -142,3 +142,25 @@ img.pt-img.ex-face.rv-av, .ex-face.svg.rv-av { width: 100%; height: 62px; object
 .pt-post { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px 12px; background: linear-gradient(135deg, #f3e4c3, #d9c08e); color: #3a2a14; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5), inset 0 0 0 1px #fff3d4; transform: rotate(-0.6deg); }
 .pt-post img { width: 96px; height: 96px; object-fit: contain; } .pt-post p { margin: 0; font-size: 16px; font-style: italic; }
 .tag.away { background: linear-gradient(180deg, #9ad8ff, #3a86c4); color: #04182a; }
+
+/* ---- Events ---- */
+.est.reflect { color: #fff3c8; } .est.frozen { color: #9fe4ff; }
+.ev-ban { position: relative; display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; min-height: 96px; border: 0; padding: 6px 12px 6px 6px; text-align: left; background-size: cover; background-position: 50% 55%; box-shadow: inset 0 0 0 1px var(--ev), 0 0 16px color-mix(in srgb, var(--ev) 28%, transparent); }
+.ev-ban img { width: 92px; height: 92px; object-fit: contain; filter: drop-shadow(0 0 10px var(--ev)); }
+.ev-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .ev-tx b { font: 700 19px var(--f-head); color: #fff6e2; } .ev-tx small { font-size: 13.5px; color: #e4dcca; } .ev-tx .eyebrow { color: var(--ev); }
+.ev-hero { position: relative; height: 250px; background-size: cover; background-position: 50% 60%; box-shadow: inset 0 0 0 1px var(--ev), 0 8px 22px rgba(0, 0, 0, 0.55); overflow: hidden; }
+.ev-hero > img { position: absolute; left: 50%; top: 2px; width: 225px; margin-left: -112px; filter: drop-shadow(0 0 22px color-mix(in srgb, var(--ev) 60%, transparent)); }
+.ev-cap { position: absolute; left: 14px; right: 14px; bottom: 10px; text-shadow: 0 2px 8px #000; } .ev-cap h2 { font-size: 26px; } .ev-cap p { margin: 2px 0 0; font-style: italic; } .ev-cap .eyebrow { color: var(--ev); }
+.ev-tok { display: inline-flex; align-items: center; gap: 5px; color: var(--ev, #ffd99a); font-family: var(--f-mono); font-weight: 600; } .ev-tok svg { width: 16px; height: 16px; } .ev-tok.big { font-size: 17px; }
+.ev-ch .btn { flex: 1 1 30%; }
+.ev-boss { display: flex; flex-direction: column; gap: 10px; padding: 12px; background: linear-gradient(160deg, color-mix(in srgb, var(--ev) 22%, #17111f), #120d19 70%); box-shadow: inset 0 0 0 1px var(--ev); }
+.ev-boss img { width: 104px; height: 104px; object-fit: contain; flex: none; filter: drop-shadow(0 0 12px var(--ev)); }
+.ev-tiers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.ev-tier { position: relative; border: 0; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; background: linear-gradient(180deg, #3a2f4c, #1c1527); box-shadow: inset 0 0 0 1px var(--gild); }
+.ev-tier b { font: 700 18px var(--f-head); color: #fff0cf; } .ev-tier small { font-size: 12px; } .ev-tier i { position: absolute; top: 3px; right: 6px; color: var(--good); font-style: normal; } .ev-tier > svg { position: absolute; top: 5px; right: 5px; width: 14px; height: 14px; color: var(--dim); }
+.ev-tier[aria-disabled] { opacity: 0.5; } .ev-tier.won { box-shadow: inset 0 0 0 1px var(--good); }
+.ev-shop { display: flex; flex-direction: column; gap: 8px; }
+.ev-item { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 10px; background: linear-gradient(180deg, var(--ink-3), var(--ink-2)); box-shadow: inset 0 0 0 1px var(--line); }
+.ev-item.top { grid-template-columns: 96px minmax(0, 1fr) auto; box-shadow: inset 0 0 0 1px var(--ev), 0 0 14px color-mix(in srgb, var(--ev) 25%, transparent); } .ev-item.out { opacity: 0.5; }
+.ev-item b { font: 600 14.5px var(--f-head); } .ev-item small { font-size: 12.5px; } .ev-pic { display: grid; place-items: center; } .ev-pic img { width: 100%; object-fit: contain; }
+.ev-gl { width: 48px; height: 48px; display: grid; place-items: center; color: var(--amber-hi); background: radial-gradient(circle at 50% 35%, #3b3350, #14101d 78%); box-shadow: inset 0 0 0 1px var(--gild); } .ev-gl svg { width: 28px; height: 28px; } .ev-gl.ae { color: #ff9ee0; }

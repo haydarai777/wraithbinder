@@ -201,7 +201,7 @@ function createBattle(opt) {
     teamHp: opt.hpFrac != null ? Math.max(1, Math.min(hpMax, Math.round(hpMax * opt.hpFrac))) : hpMax, teamHpMax: hpMax,
     spMax, sp: spMax, spRegen: TUNE.spRegen + t.mods.sp, charging: false, braced: 0,
     enemies: [], target: 0, turn: 1, waveTurn: 1,
-    ts: { shield: 0, guard: 0, guardPct: 0, atkUp: 0, atkUpPct: 0, regen: 0, regenPct: 0, poison: 0, poisonDmg: 0, seal: 0, weak: 0, exposed: 0 },
+    ts: { shield: 0, guard: 0, guardPct: 0, atkUp: 0, atkUpPct: 0, regen: 0, regenPct: 0, poison: 0, poisonDmg: 0, seal: 0, weak: 0, exposed: 0, frozen: 0 },
     stats: { dmg: 0, maxHit: 0, skills: 0, maxChain: 1, kills: 0, fullChorus: false, supports: 0, reorders: 0, charges: 0, reactions: 0, taken: 0 },
     kills: [], over: null, pendingWave: false, support: opt.support || [], turnLimit: opt.turnLimit || 0, revives: 0,
     bg: opt.bg || 'harbor', meta: opt.meta || {},
@@ -243,7 +243,7 @@ function makeEnemy(d) {
     hp: d.raid ? d.raidHp : hpMax, hpMax,
     atk: Math.max(1, Math.round(st.atk * am)), psi: Math.max(1, Math.round(st.psi * am)),
     skill: d.sk || SKILLS[s.skill], cd: rint(1, 3), ai, moveCd: {}, used: {}, charge: null, turnN: 0,
-    st: { stun: 0, stunImm: 0, dot: 0, dotDmg: 0, vuln: 0, vulnPct: 0, harden: 0, atkUp: 0, enraged: 0, frac: 0 },
+    st: { stun: 0, stunImm: 0, dot: 0, dotDmg: 0, vuln: 0, vulnPct: 0, harden: 0, atkUp: 0, enraged: 0, frac: 0, reflect: 0, reflectPct: 0 },
     enrageMult: 1, flee: d.flee || 0, fled: false,
   };
 }
@@ -319,6 +319,13 @@ function damageEnemy(b, j, res, E, src) {
   b.stats.dmg += dealt;
   if (res.dmg > b.stats.maxHit) b.stats.maxHit = res.dmg;
   E({ t: 'hit', j, dmg: res.dmg, crit: res.crit, em: res.em, hp: en.hp, src });
+  // reflecting enemies throw part of every direct blow back at the team (never the killing part)
+  if (en.st.reflect > 0 && typeof src === 'number' && b.teamHp > 1) {
+    let back = Math.min(b.teamHp - 1, Math.max(1, Math.round(dealt * en.st.reflectPct))), blocked = 0;
+    if (b.ts.shield > 0) { blocked = Math.min(b.ts.shield, back); b.ts.shield -= blocked; back -= blocked; }
+    b.teamHp -= back;
+    E({ t: 'reflect', j, i: src, dmg: back, blocked, hp: b.teamHp, shield: b.ts.shield });
+  }
   if (en.hp <= 0) {
     E({ t: 'kill', j });
     b.stats.kills++;
@@ -368,7 +375,7 @@ function tryStun(b, j, chance, E) {
 function doAttack(b, i, m, chainMul, chain, E) {
   const j = currentTarget(b);
   if (j < 0) return;
-  E({ t: 'act', i, kind: 'attack', j, chain, st: 'atk', el: m.el });
+  E({ t: 'act', i, who: m.name, kind: 'attack', j, chain, st: 'atk', el: m.el });
   const res = calcDamage(b, m.el, b.enemies[j], m.atk, chainMul, { basic: 1 });
   let dealt = damageEnemy(b, j, res, E, i);
   if (b.mods.echo && i === 0) {
@@ -410,7 +417,7 @@ function reactOn(b, j, m, had, got, E) {
 function doSkill(b, i, m, chainMul, chain, E) {
   const sk = m.skill;
   const fx = sk.fx || {};
-  E({ t: 'act', i, kind: 'skill', name: sk.n, chain, st: sk.st || 'psi', el: m.el, tg: sk.tg || null, sk: skillKind(sk) });
+  E({ t: 'act', i, who: m.name, kind: 'skill', name: sk.n, chain, st: sk.st || 'psi', el: m.el, tg: sk.tg || null, sk: skillKind(sk) });
   b.stats.skills++;
   let dealt = 0;
   if (sk.p && sk.tg) {
@@ -450,7 +457,7 @@ function doSkill(b, i, m, chainMul, chain, E) {
   if (fx.shield) { b.ts.shield += Math.round(m.psi * fx.shield * (1 + b.mods.shieldUp)); E({ t: 'shield', shield: b.ts.shield }); }
   if (fx.guard) { b.ts.guard = Math.max(b.ts.guard, fx.guard[1]); b.ts.guardPct = Math.max(b.ts.guard > 0 ? b.ts.guardPct : 0, fx.guard[0]); E({ t: 'tstatus', kind: 'guard' }); }
   if (fx.atkUp) { b.ts.atkUp = Math.max(b.ts.atkUp, fx.atkUp[1]); b.ts.atkUpPct = Math.max(b.ts.atkUpPct, fx.atkUp[0]); E({ t: 'tstatus', kind: 'atkUp' }); }
-  if (fx.cleanse) { b.ts.poison = 0; b.ts.poisonDmg = 0; b.ts.seal = 0; b.ts.weak = 0; b.ts.exposed = 0; E({ t: 'tstatus', kind: 'cleanse' }); }
+  if (fx.cleanse) { b.ts.poison = 0; b.ts.poisonDmg = 0; b.ts.seal = 0; b.ts.weak = 0; b.ts.exposed = 0; b.ts.frozen = 0; E({ t: 'tstatus', kind: 'cleanse' }); }
   if (fx.sp) { b.sp = Math.min(b.spMax, b.sp + fx.sp); E({ t: 'sp', sp: b.sp, gain: fx.sp }); }
 }
 
@@ -613,6 +620,30 @@ function bossMove(b, j, en, E) {
         E({ t: 'eshift', j, el: nx, name: mv.name });
         return true;
       }
+      case 'freeze':   // the SP gauge stops refilling
+        b.ts.frozen = Math.max(b.ts.frozen, mv.turns);
+        E({ t: 'eskill', j, name: mv.name });
+        E({ t: 'tstatus', kind: 'frozen', bad: true });
+        hitTeam(b, en, j, en.atk * 0.6, E);
+        return true;
+      case 'shuffle': {   // the formation changes places; queued skills stay with their Wraith
+        for (let i = b.team.length - 1; i > 0; i--) { const k = Math.floor(rnd() * (i + 1)); [b.team[i], b.team[k]] = [b.team[k], b.team[i]]; }
+        E({ t: 'eskill', j, name: mv.name });
+        E({ t: 'shuffle' });
+        hitTeam(b, en, j, en.psi * 0.6, E);
+        return true;
+      }
+      case 'reflect':
+        en.st.reflect = mv.turns + 1; en.st.reflectPct = mv.pct;
+        E({ t: 'eskill', j, name: mv.name });
+        E({ t: 'estatus', j, kind: 'reflect' });
+        return true;
+      case 'leech': {
+        E({ t: 'eskill', j, name: mv.name });
+        const got = hitTeam(b, en, j, Math.max(en.atk, en.psi) * mv.mult, E);
+        if (got > 0) { en.hp = Math.min(en.hpMax, en.hp + Math.round(got * mv.pct)); E({ t: 'eheal', j, hp: en.hp }); }
+        return true;
+      }
       case 'strip':
         b.ts.shield = 0; b.ts.guard = 0; b.ts.atkUp = 0; b.ts.regen = 0;
         E({ t: 'eskill', j, name: mv.name });
@@ -702,7 +733,7 @@ function endOfTurn(b, E) {
         continue;
       }
     }
-    for (const k of ['vuln', 'harden', 'atkUp', 'stunImm']) if (en.st[k] > 0) en.st[k]--;
+    for (const k of ['vuln', 'harden', 'atkUp', 'stunImm', 'reflect']) if (en.st[k] > 0) en.st[k]--;
     if (!en.st.vuln) en.st.vulnPct = 0;
     for (const id in en.moveCd) if (en.moveCd[id] > 0) en.moveCd[id]--;
     if (en.flee && b.waveTurn >= en.flee) { en.fled = true; en.charge = null; E({ t: 'flee', j }); }
@@ -763,6 +794,7 @@ function resolveTurnInner(b) {
 // the per-turn SP: every turn that ends with the team standing pays it, whatever the team did
 function turnSp(b, E) {
   if (b.over === 'lose') return;
+  if (b.ts.frozen > 0) { b.ts.frozen--; return; }
   b.sp = Math.min(b.spMax, b.sp + b.spRegen);
   E({ t: 'sp', sp: b.sp, regen: true });
 }
@@ -828,7 +860,7 @@ function enemyPhaseAndEnd(b, ev, E) {
 
 function reviveTeam(b) {
   b.teamHp = b.teamHpMax;
-  b.ts.poison = 0; b.ts.poisonDmg = 0; b.ts.seal = 0; b.ts.weak = 0; b.ts.exposed = 0;
+  b.ts.poison = 0; b.ts.poisonDmg = 0; b.ts.seal = 0; b.ts.weak = 0; b.ts.exposed = 0; b.ts.frozen = 0;
   for (const m of b.team) m.stun = 0;
   b.sp = b.spMax;
   b.over = null;
@@ -844,7 +876,8 @@ function autoPlan(b) {
   autoPick(b, alive);
   const hp = b.teamHp / b.teamHpMax;
   const danger = alive.some(j => b.enemies[j].charge && b.enemies[j].charge.t <= 1);
-  if (danger && hp < 0.75 && !b.team.some(m => m.queued)) b.charging = true;
+  const mirror = hp < 0.6 && alive.every(j => b.enemies[j].st.reflect > 0) && !b.team.some(m => m.queued && m.skill.p);
+  if ((danger && hp < 0.75 || mirror) && !b.team.some(m => m.queued)) b.charging = true;
 }
 function autoPick(b, alive) {
   // pick target

@@ -35,7 +35,7 @@ function newState(name) {
     cards: [], nextUid: 1,
     decks: [[], [], []], deck: 0,
     q: {}, seen: {}, ach: {}, logsSeen: {},
-    stats: { wins: 0, battles: 0, summons: 0, fusions: 0, evolves: 0, overclocks: 0, skills: 0, maxChain: 1, fullChorus: 0, maxHit: 0, reorders: 0, allies: 0, supports: 0, rifts: 0, ops: 0, logins: 0, kills: 0, enchants: 0, maxEnch: 0, maxGrade: 0, library: 0, maxLv: 0, leaderRolls: 0, vouchers: 0, reactions: 0, resonances: 0, expClears: 0, expFloors: 0, rivals: 0, patrols: 0 },
+    stats: { wins: 0, battles: 0, summons: 0, fusions: 0, evolves: 0, overclocks: 0, skills: 0, maxChain: 1, fullChorus: 0, maxHit: 0, reorders: 0, allies: 0, supports: 0, rifts: 0, ops: 0, logins: 0, kills: 0, enchants: 0, maxEnch: 0, maxGrade: 0, library: 0, maxLv: 0, leaderRolls: 0, vouchers: 0, reactions: 0, resonances: 0, expClears: 0, expFloors: 0, rivals: 0, patrols: 0, events: 0 },
     login: { last: '', streak: 0 },
     daily: { date: '', free: false },
     allyCd: {},
@@ -49,6 +49,7 @@ function newState(name) {
     exp: null,     // Expedition: this week's record and the run under way
     riv: null,     // Rival Ladder progress and saved duel codes
     patrol: null,  // Patrols under way and today's missions already taken
+    ev: null,      // seasonal event progress, tokens and purchases
   };
 }
 
@@ -91,6 +92,7 @@ function migrate(o) {
   }
   try { o.exp = cleanExp(o.exp); } catch (e) { o.exp = null; }
   try { o.riv = cleanRiv(o.riv); } catch (e) { o.riv = null; }
+  try { o.ev = cleanEv(o.ev); } catch (e) { o.ev = null; }
   try { o.patrol = cleanPatrol(o.patrol, o.cards); } catch (e) { o.patrol = null; }
   if (o.patrol) { const away = new Set(o.patrol.act.flatMap(a => a.cards)); o.decks = o.decks.map(d => d.filter(u => !away.has(u))); }
   while (o.decks.length < 3) o.decks.push([]);
@@ -392,8 +394,8 @@ function prepareOps(kind, tier, allyId) {
     }
   } else if (kind === 'library') {
     const maxR = tier === 0 ? 2 : tier === 1 ? 3 : 4;
-    const pool = SPECIES_LIST.filter(s => !s.boss && !s.raid && !s.fod && ['mage', 'spirit', 'moth', 'jelly'].includes(s.arche) && s.r <= maxR).map(s => s.key);
-    const keepers = SPECIES_LIST.filter(s => !s.boss && !s.raid && s.arche === 'mage' && s.r === Math.min(4, maxR + 1)).map(s => s.key);
+    const pool = SPECIES_LIST.filter(s => !s.boss && !s.raid && !s.event && !s.fod && ['mage', 'spirit', 'moth', 'jelly'].includes(s.arche) && s.r <= maxR).map(s => s.key);
+    const keepers = SPECIES_LIST.filter(s => !s.boss && !s.raid && !s.event && s.arche === 'mage' && s.r === Math.min(4, maxR + 1)).map(s => s.key);
     for (let w = 0; w < 3; w++) {
       const wave = [];
       const n = 2 + (w === 2 ? 1 : 0);
@@ -403,7 +405,7 @@ function prepareOps(kind, tier, allyId) {
     }
   } else {
     const el = vaultElement();
-    const pool = SPECIES_LIST.filter(s => !s.boss && !s.raid && !s.fod && (el === 'all' || s.el === el) && s.r <= (tier === 0 ? 2 : tier === 1 ? 3 : 4)).map(s => s.key);
+    const pool = SPECIES_LIST.filter(s => !s.boss && !s.raid && !s.event && !s.fod && (el === 'all' || s.el === el) && s.r <= (tier === 0 ? 2 : tier === 1 ? 3 : 4)).map(s => s.key);
     for (let w = 0; w < 3; w++) {
       const wave = [];
       const n = 2 + (w === 2 ? 1 : 0);
@@ -563,7 +565,13 @@ function finishBattle(b) {
       grant({ items }, out.rewards);
     }
   }
-  if (b.stats.supports || b.meta.allyId) credits += 0;
+  else if (b.kind === 'event') {
+    const xp = Math.round(60 + b.meta.lv * 22 * (b.meta.tier != null ? 1.6 : 1));
+    for (const c of deck) { const r = addExpToCard(c, xp); out.exp.push({ uid: c.uid, ...r }); }
+    out.rankExp = b.meta.stamina * 12 + 10;
+    out.rank = addRankExp(out.rankExp);
+    finishEvent(b, out);
+  }
   grant({ cr: Math.round(credits), bp: bpSupport }, out.rewards);
   saveGame();
   return out;
@@ -759,7 +767,7 @@ const SUMMON = {
   prime: { name: 'Prime Summon', cur: 'ae', one: 5, ten: 45, rates: [[3, 85], [4, 13.5], [5, 1.5]] },
 };
 function summonPool(kind, r) {
-  return SPECIES_LIST.filter(s => s.r === r && !s.boss && !s.raid && (kind === 'signal' ? !s.uni : !s.fod));
+  return SPECIES_LIST.filter(s => s.r === r && !s.boss && !s.raid && !s.event && (kind === 'signal' ? !s.uni : !s.fod));
 }
 function rollRarity(kind) {
   const rates = SUMMON[kind].rates;
@@ -1011,7 +1019,7 @@ const LEADER_LV = 100;
 const LEADER_CR = 5000;
 function leaderPool() {
   const ids = [];
-  for (const s of SPECIES_LIST) if (s.r >= 4 && !s.boss && !s.raid && !s.fod && s.leader !== 'none' && !ids.includes(s.leader)) ids.push(s.leader);
+  for (const s of SPECIES_LIST) if (s.r >= 4 && !s.boss && !s.raid && !s.event && !s.fod && s.leader !== 'none' && !ids.includes(s.leader)) ids.push(s.leader);
   return ids;
 }
 // what a roll on this card can produce: never its own leader skill, never the one already in slot 2

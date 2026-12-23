@@ -2,10 +2,10 @@
    WRAITHBINDER — battle screen, animation playback & input
    ============================================================ */
 const ST_LABEL = {
-  poison: ['POISONED', 'bad'], seal: ['SILENCED', 'bad'], weak: ['WEAKENED', 'bad'], exposed: ['EXPOSED', 'bad'], strip: ['BUFFS STRIPPED', 'bad'],
+  poison: ['POISONED', 'bad'], seal: ['SILENCED', 'bad'], weak: ['WEAKENED', 'bad'], exposed: ['EXPOSED', 'bad'], strip: ['BUFFS STRIPPED', 'bad'], frozen: ['SP FROZEN', 'bad'],
   guard: ['GUARD UP', 'good'], atkUp: ['POWER UP', 'good'], regen: ['REGEN', 'good'], cleanse: ['CLEANSED', 'good'],
 };
-const EST_LABEL = { stun: 'PARALYZED', dot: 'BURNING', vuln: 'EXPOSED', harden: 'HARDENED', enrage: 'ENRAGED', atkUp: 'FURY' };
+const EST_LABEL = { reflect: 'REFLECTING', stun: 'PARALYZED', dot: 'BURNING', vuln: 'EXPOSED', harden: 'HARDENED', enrage: 'ENRAGED', atkUp: 'FURY' };
 
 const Battle = {
   b: null, onEnd: null, busy: false, auto: false, root: null, scene: null, leaderUid: null, hintStep: -1, keyH: null, resizeH: null,
@@ -91,6 +91,7 @@ const Battle = {
     if (s.dot > 0) o.push(`<span class="est dot">BURN ${s.dot}</span>`);
     if (s.vuln > 0) o.push(`<span class="est vuln">EXPOSED ${s.vuln}</span>`);
     if (s.harden > 0) o.push(`<span class="est harden">HARD ${s.harden}</span>`);
+    if (s.reflect > 0) o.push('<span class="est reflect">MIRROR</span>');
     if (s.enraged) o.push('<span class="est enrage">RAGE</span>');
     if (s.atkUp > 0) o.push('<span class="est atkup">FURY</span>');
     return o.join('');
@@ -171,6 +172,7 @@ const Battle = {
     if (b.mods.heal) o.push('<span class="est good">FIELD MEDIC</span>');
     if (t.poison > 0) o.push(`<span class="est bad">POISON ${t.poison}</span>`);
     if (t.seal > 0) o.push(`<span class="est bad">SILENCE ${t.seal}</span>`);
+    if (t.frozen > 0) o.push(`<span class="est frozen">FROZEN SP ${t.frozen}</span>`);
     if (t.weak > 0) o.push(`<span class="est bad">WEAK ${t.weak}</span>`);
     if (t.exposed > 0) o.push(`<span class="est bad">EXPOSED ${t.exposed}</span>`);
     this.$('#b-tst').innerHTML = o.join('');
@@ -427,14 +429,13 @@ const Battle = {
           if (card) card.classList.add('acting');
           if (card && e.chain > 0) { const cb = document.createElement('span'); cb.className = 'chainbadge'; cb.textContent = `CHAIN ×${e.chain + 1}`; card.appendChild(cb); }
           act = e;
-          const m = b.team[e.i];
           if (e.kind === 'skill') {
             this.banner(e.name, 'skill');
             Sound.play('skill');
-            this.log(`<span class="hl">${esc(m.name)}</span> uses ${esc(e.name)}${e.chain ? ` · Chain ×${e.chain + 1}` : ''}`);
+            this.log(`<span class="hl">${esc(e.who)}</span> uses ${esc(e.name)}${e.chain ? ` · Chain ×${e.chain + 1}` : ''}`);
             await this.wait(330);
           } else {
-            this.log(`${esc(m.name)} attacks${e.chain ? ` · Chain ×${e.chain + 1}` : ''}`);
+            this.log(`${esc(e.who)} attacks${e.chain ? ` · Chain ×${e.chain + 1}` : ''}`);
             await this.wait(80);
           }
           break;
@@ -493,6 +494,15 @@ const Battle = {
           break;
         }
         case 'sp': { this.renderHud(undefined, e.sp); if (e.gain) this.float(this.$('.tsp'), '+' + e.gain + ' SP', 'sp', -4); break; }
+        case 'reflect': {
+          const c = this.teamEl(e.i);
+          this.fxAt(this.enemyEl(e.j), 'burst', '#fff6d8');
+          this.float(c || this.$('.thp'), '−' + fmt(e.dmg || e.blocked), e.dmg ? 'phit' : 'block', -20);
+          this.renderHud(e.hp, undefined, e.shield);
+          await this.wait(110);
+          break;
+        }
+        case 'shuffle': { this.pulseClass(this.$('#b-team'), 'braced', 700); this.renderTeam(); Sound.play('queue'); this.log('The formation <span class="hl">changes places</span>!'); await this.wait(420); break; }
         case 'react': {
           const en = this.enemyEl(e.j);
           this.banner(e.name, 'react');

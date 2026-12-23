@@ -129,6 +129,11 @@ const SKILLS = {
   ossuarywall:  { n: 'Ossuary Wall', c: 10, fx: { shield: 4.8, guard: [0.35, 2] } },
   requiem:      { n: 'Requiem', c: 10, fx: { heal: 4.4, cleanse: 1, atkUp: [0.2, 2] } },
   moonrend:     { n: 'Moon Rend', c: 10, st: 'atk', p: 1.05, h: 4, tg: 'rand', fx: { drain: 0.3 } },
+  // event Wraiths
+  whiteout:     { n: 'Whiteout', c: 10, st: 'atk', p: 1.45, tg: 'all', fx: { stun: 0.3, vuln: [0.2, 2] } },
+  encore:       { n: 'Final Encore', c: 9, st: 'psi', p: 0.75, h: 5, tg: 'rand', fx: { dot: [0.6, 3], vuln: [0.25, 2] } },
+  prismsap:     { n: 'Prism Sap', c: 10, fx: { heal: 4, shield: 2.4, atkUp: [0.15, 2] } },
+  bloodtide:    { n: 'Blood Tide', c: 12, st: 'psi', p: 2.3, tg: 'all', fx: { drain: 0.3 } },
   // boss signature skills
   dredge:      { n: 'Dredge Crush', c: 6, st: 'atk', p: 2.8, tg: 'one' },
   hymn:        { n: 'Drowned Hymn', c: 8, st: 'psi', p: 1.2, tg: 'all', fx: { stun: 0.25 } },
@@ -183,6 +188,10 @@ const LEADERS = {
   ossuary:     { n: 'Ossuary Oath', els: ['umbral'], hp: 0.3, guard: 0.12 },
   requiemv:    { n: 'Requiem Vigil', els: ['umbral'], hp: 0.15, heal: 0.04 },
   moonhunt:    { n: 'Moonlit Hunt', els: ['umbral'], atk: 0.5 },
+  longnight:   { n: 'Longest Night', els: ['tide'], atk: 0.4, hp: 0.1, crit: 0.06 },
+  bigtop:      { n: 'Big Top', els: ['blaze'], atk: 0.3, psi: 0.3, chain: 0.04 },
+  orchard:     { n: 'Glass Orchard', els: ['radiant'], hp: 0.25, heal: 0.04 },
+  redmoon:     { n: 'Red Moon', els: ['umbral'], atk: 0.3, psi: 0.4, heal: 0.02 },
   auspice:  { n: 'Auspice', atk: 0.2, psi: 0.2, sp: 1 },
   axiom:    { n: 'Axiom Code', atk: 0.3, psi: 0.3, hp: 0.15 },
   sovereign:{ n: 'Molten Crown', els: ['blaze'], atk: 0.5, psi: 0.2, hp: 0.1 },
@@ -309,6 +318,11 @@ const SPECIES_RAW = [
   ['thunderbird', 'Thunderbird Omega', 'radiant', 4, 'avian', 'atk', 11, 'stormcrown', 'crit1', null, 'It drags a private thunderstorm behind it like a cape.', { raid: 1 }],
   ['behemothprime', 'Behemoth Prime', 'grove', 4, 'beast', 'tank', 11, 'earthshaker', 'vital2', null, 'When it walks, seismographs on the other side of the planet write poetry.', { raid: 1 }],
   ['hydramatrix', 'Hydra Matrix', 'tide', 4, 'serpent', 'psi', 11, 'hydra', 'tide2', null, 'Cut one head and two more compile.', { raid: 1 }],
+  // ---- EVENT WRAITHS (only from their event's shop) ----
+  ['rimefang', 'Rimefang', 'tide', 5, 'beast', 'atk', 15, 'whiteout', 'longnight', null, 'It kept four hundred thousand kinds of seed cold for thirty-one years, and gave the warmth away.', { ev: 1 }],
+  ['ringmaster', 'The Ringmaster', 'blaze', 5, 'knight', 'deb', 14, 'encore', 'bigtop', null, 'A spare regent who was never dealt. He knows one joke. It is about a crab.', { ev: 1 }],
+  ['glassbough', 'Glassbough', 'radiant', 5, 'treant', 'sup', 14, 'prismsap', 'orchard', null, 'Eleven thousand unanswered calls ripened on its branches. It let none of them fall.', { ev: 1 }],
+  ['redtide', 'Red Tide', 'umbral', 5, 'serpent', 'psi', 15, 'bloodtide', 'redmoon', null, 'The shadow of the largest song in the sea. Somebody finally gave it a name of its own.', { ev: 1 }],
 ];
 
 const SPECIES = {};
@@ -318,7 +332,7 @@ const SPECIES_LIST = [];
     const [key, name, el, r, arche, prof, cost, skill, leader, evo, flavor, flags] = row;
     const f = flags || {};
     const s = { no: i + 1, key, name, el, r, arche, prof, cost, skill, leader, evo, flavor,
-      fod: f.fod || 0, uni: !!f.uni, boss: !!f.boss, raid: !!f.raid, mul: f.mul || 1 };
+      fod: f.fod || 0, uni: !!f.uni, boss: !!f.boss, raid: !!f.raid, event: !!f.ev, mul: f.mul || 1 };
     // deterministic per-species stat tweak (+/-6%)
     let h = 2166136261;
     for (let k = 0; k < key.length; k++) { h ^= key.charCodeAt(k); h = Math.imul(h, 16777619); }
@@ -428,6 +442,11 @@ const BOSS_AI = {
   magmasov:      { hp: 4.6, atk: 1.1, moves: [{ k: 'harden', cd: 5, name: 'Obsidian Crown', turns: 1 }, { k: 'poison', cd: 4, name: 'Ash Fall', pct: 0.04 }, { k: 'charge', every: 4, name: 'Eruption', mult: 2.8, t: 1 }, { k: 'enrage', hpBelow: 0.35, name: 'Magma Tide', mult: 1.3 }] },
   solarchon:     { hp: 4.8, atk: 1.1, moves: [{ k: 'seal', cd: 4, name: 'Blinding Liturgy', turns: 2 }, { k: 'stun', cd: 3, name: 'Halo Judgment', n: 2 }, { k: 'charge', every: 4, name: 'Heaven Spear', mult: 3.6, t: 2 }, { k: 'heal', hpBelow: 0.4, once: 1, name: 'Solar Rebirth', pct: 0.2 }] },
   eclipsewyrm:   { hp: 5.2, atk: 1.15, moves: [{ k: 'shift', every: 3, name: 'Umbra Phase' }, { k: 'weaken', cd: 4, name: 'Swallowed Light', turns: 3 }, { k: 'charge', every: 4, name: 'Total Eclipse', mult: 3.2, t: 2 }, { k: 'summon', hpBelow: 0.5, once: 1, name: 'Shadow Brood', sp: 'voiddrake', n: 1 }, { k: 'enrage', hpBelow: 0.25, name: 'Corona Rage', mult: 1.3 }] },
+  // event bosses: each brings a move of its own (freeze, shuffle, reflect, leech)
+  rimefang:      { hp: 3.4, atk: 1.0, moves: [{ k: 'freeze', cd: 4, name: 'Deep Frost', turns: 2 }, { k: 'charge', every: 4, name: 'Winter Howl', mult: 2.7, t: 1 }, { k: 'stun', cd: 4, name: 'Black Ice', n: 1 }, { k: 'harden', hpBelow: 0.5, cd: 5, name: 'Glacier Coat', turns: 1 }] },
+  ringmaster:    { hp: 3.4, atk: 1.0, moves: [{ k: 'shuffle', every: 3, name: 'Everybody Change!' }, { k: 'charge', every: 4, name: 'Final Encore', mult: 2.6, t: 1 }, { k: 'weaken', cd: 5, name: 'Stage Fright', turns: 2 }, { k: 'poison', hpBelow: 0.6, cd: 4, name: 'Paper Cuts', pct: 0.03 }] },
+  glassbough:    { hp: 3.8, atk: 0.95, moves: [{ k: 'reflect', every: 3, name: 'Turn the Glass', turns: 1, pct: 0.35 }, { k: 'heal', hpBelow: 0.5, cd: 5, name: 'Slow Sap', pct: 0.1 }, { k: 'charge', every: 5, name: 'Windfall', mult: 2.8, t: 1 }, { k: 'seal', cd: 5, name: 'Hush', turns: 1 }] },
+  redtide:       { hp: 3.6, atk: 1.0, moves: [{ k: 'leech', cd: 3, name: 'Undertow Kiss', mult: 1.3, pct: 0.8 }, { k: 'charge', every: 4, name: 'Red Moon Rising', mult: 2.8, t: 1 }, { k: 'enrage', hpBelow: 0.35, name: 'Spring Tide', mult: 1.3 }, { k: 'strip', cd: 5, name: 'Draw Back the Sea' }] },
   // rift bosses
   gorgonarray:   { hp: 1, atk: 1.1, moves: [{ k: 'stun', cd: 3, name: 'Stone Stare', n: 2 }, { k: 'charge', every: 3, name: 'Basalt Wave', mult: 2.6, t: 1 }] },
   thunderbird:   { hp: 1, atk: 1.15, moves: [{ k: 'seal', cd: 4, name: 'Static Field', turns: 1 }, { k: 'charge', every: 3, name: 'Skyfall', mult: 2.8, t: 1 }] },
@@ -461,6 +480,7 @@ const SPEAKERS = {
   kestrel: { n: 'KESTREL', c: '#ffd35a' }, ox: { n: 'OX', c: '#5ccf63' }, lantern: { n: 'LANTERN', c: '#3ea8ff' },
   moth: { n: 'MOTH', c: '#b07cff' }, vesper: { n: 'VESPER', c: '#ffd35a' }, silt: { n: 'SILT', c: '#ff6b3d' },
   juno: { n: 'JUNO', c: '#3ea8ff' }, rake: { n: 'RAKE', c: '#5ccf63' },
+  rimefang: { n: 'RIMEFANG', c: '#8fdcff' }, ringmaster: { n: 'THE RINGMASTER', c: '#ff8a5c' }, glassbough: { n: 'GLASSBOUGH', c: '#ffd9f0' }, redtide: { n: 'RED TIDE', c: '#ff5a5f' },
   dredgemaw: { n: 'DREDGEMAW', c: '#3ea8ff' }, motherbramble: { n: 'MOTHER BRAMBLE', c: '#5ccf63' },
   slagheart: { n: 'SLAGHEART', c: '#ff6b3d' }, drownedchoir: { n: 'THE DROWNED CHOIR', c: '#3ea8ff' },
   seraphzero: { n: 'SERAPH UNIT ZERO', c: '#ffd35a' }, hollowregent: { n: 'THE HOLLOW REGENT', c: '#b07cff' },
@@ -766,6 +786,8 @@ const ACHIEVEMENTS = [
   { id: 'rea1', n: 'Chemistry Set', d: 'Trigger 25 Status Reactions.', stat: 'reactions', goal: 25, r: { ae: 5, items: { serum: 1 } } },
   { id: 'rea2', n: 'Critical Mass', d: 'Trigger 200 Status Reactions.', stat: 'reactions', goal: 200, r: { ae: 15, items: { chip: 1 } } },
   { id: 'res3', n: 'In Tune', d: 'Win or fight a battle with 3 Resonances active at once.', stat: 'resonances', goal: 3, r: { ae: 10 } },
+  { id: 'ev1', n: 'Guest of Honour', d: 'Defeat an event boss.', stat: 'events', goal: 1, r: { ae: 5 } },
+  { id: 'ev2', n: 'Regular', d: 'Defeat event bosses 25 times.', stat: 'events', goal: 25, r: { ae: 20, items: { chip: 1, tome: 10 } } },
   { id: 'pat1', n: 'Out and Back', d: 'Welcome 5 patrols home.', stat: 'patrols', goal: 5, r: { ae: 5, bp: 200 } },
   { id: 'pat2', n: 'Lights on the Wall', d: 'Welcome 50 patrols home.', stat: 'patrols', goal: 50, r: { ae: 20, items: { chip: 1, serum: 2 } } },
   { id: 'riv1', n: 'Copper Standing', d: 'Beat all eight rivals of the Copper League.', stat: 'rivals', goal: 8, r: { ae: 5, bp: 300 } },
@@ -827,6 +849,7 @@ const TIPS = [
   'Some Wraiths belong together. The Deck screen lists the Resonances your formation has, and the ones it almost has.',
   'Burn an Exposed enemy and every Burn tick still to come lands at once. Look for Reactions between ailments.',
   'Every Wraith fights at the same level in an Expedition. That Lv 1 card you never trained may be exactly what you need.',
+  'Event bosses cheat, each in its own way. ECHO will tell you how before the first fight.',
   'Wraiths you do not use can still earn their keep: send them on Patrol before you close the game.',
   'Copy your Duel Code and send it to a friend. They can fight your formation without any account or connection.',
   'Expedition relics change how a team wants to fight. Read what you carry before you pick the next one.',
@@ -858,6 +881,7 @@ const GUIDE = [
   ['Special Ops & Rifts', 'Special Ops are side missions: the Cocoon Nest drops EXP cocoons, the Helix Vault drops catalysts for the element of the day, and the Sunken Library drops Myth Tomes. Anomaly Rifts are weekly bosses with a persistent HP bar; chip away at them over several attempts.'],
   ['Expedition', 'A climb of twelve floors on a branching map that changes every Monday (00:00 UTC), with a new rule each week. Choose any five different Wraiths: levels, refines and enchants do not count, and everyone fights at the same level. One HP bar lasts the whole run, so Camps matter. Every fight you win offers a choice of relics that change how your team works, elites leave better ones, and a Warden waits on floors 6 and 12. If the team falls, the run ends. Clearing a run unlocks the next Threat: tougher enemies, more points. Your best run of the week counts for the rewards and the ranking. Closing the page in the middle of a fight restarts that fight and costs 10% team HP.'],
   ['Rivals & Duel Codes', 'The Rival Ladder is a climb through 33 duels against people you know, in four leagues and one last test. Rivals bring full formations with leader skills and Resonance; you fight by hand or on AUTO, without allies or revives, and no stamina is spent. First wins pay Aether, and three rematches a day pay a little more. A Duel Code turns one of your formations into a short text: send it to a friend in any chat, and they can fight it from their own game, even offline. Choose equal footing to put both sides at the same level.'],
+  ['Events', 'A new event opens every second Monday (00:00 UTC) and runs for two weeks: a short story, five stages, a boss with a trick of its own in four tiers, and a shop. Stages and bosses drop event tokens; the shop trades them for Aether, chips, codes, tomes and the event Wraith, which cannot be summoned. Enemy levels follow the last Warden you defeated, so everyone can take part. When an event ends, leftover tokens become Credits.'],
   ['Patrols', 'Wraiths that are not in a formation can go on patrol for one, three or eight hours, up to three per mission. They bring back Credits, catalysts, Cocoons, Myth Tomes, Serum or Aether and gain EXP, also while the game is closed. Matching the element and role a mission asks for raises the yield up to 150%. Six new missions appear every day; two patrols can be out at once, more after Sectors 4 and 7.'],
   ['Summon Rates', 'Prime Summon: ★★★ 85%, ★★★★ 13.5%, ★★★★★ 1.5%, and a ×10 pull guarantees one Epic or better. Signal Summon: ★ 55%, ★★ 35%, ★★★ 9%, ★★★★ 1%. Check the Wraith Index to see what every Wraith can do before you spend.'],
   ['Signal Board', 'When the game is opened in Claude while you are signed in, the Signal Board on the Home screen shares a weekly ranking of total Anomaly Rift damage (it resets Monday 00:00 UTC) and each Binder\'s showcase: name, rank, collection and five strongest Wraiths. You can hide your profile in Settings at any time. Offline, the rest of the game plays as usual.'],

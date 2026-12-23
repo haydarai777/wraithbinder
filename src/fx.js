@@ -18,11 +18,16 @@ const SCENES = {
   rim:         { base: 'foundry', parts: { c: '#ff9a3a', n: 60, vy: -0.7, vx: 0.15, s: 1.8 } },
   observatory: { base: 'spire', parts: { c: '#e2f0ff', n: 34, vy: 0.22, vx: 0.14, s: 1.5, drift: 1 } },
   throne:      { base: 'rift', parts: { c: '#d8a0ff', n: 40, vy: -0.2, vx: 0, s: 1.8, drift: 1 } },
+  // event backdrops (tools/event_bg.py)
+  ev_night:    { base: 'harbor', parts: { c: '#f2faff', n: 90, vy: 0.75, vx: 0.18, s: 1.7, drift: 1 } },
+  ev_carnival: { base: 'metro', parts: { c: '#ffd27a', n: 46, vy: 0.3, vx: 0.12, s: 1.9, drift: 1, square: 1 } },
+  ev_orchard:  { base: 'spire', parts: { c: '#fff0f8', n: 44, vy: -0.14, vx: 0.05, s: 2.1, drift: 1 } },
+  ev_redtide:  { base: 'harbor', parts: { c: '#ff8a72', n: 44, vy: -0.4, vx: 0.05, s: 1.8, drift: 1 } },
 };
 // path-traced environment plates (tools/blender/envs.py -> dist/art/bg). Shown as CSS backgrounds,
 // never drawn into a canvas, so a sandboxed host cannot taint anything.
 const PHOTO_V = '1';
-const PHOTO_BG = new Set(['hub', 'harbor', 'metro', 'foundry', 'cathedral', 'spire', 'necropolis', 'core', 'rift', 'causeway', 'verge', 'rim', 'observatory', 'throne']);
+const PHOTO_BG = new Set(['hub', 'harbor', 'metro', 'foundry', 'cathedral', 'spire', 'necropolis', 'core', 'rift', 'causeway', 'verge', 'rim', 'observatory', 'throne', 'ev_night', 'ev_carnival', 'ev_orchard', 'ev_redtide']);
 const PhotoReady = new Set();
 const photoURL = kind => PHOTO_BG.has(kind) ? `art/bg/${kind}.webp?v=${PHOTO_V}` : '';
 const sceneBase = kind => (SCENES[kind] && SCENES[kind].base) || kind;

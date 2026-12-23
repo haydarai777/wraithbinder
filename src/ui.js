@@ -388,6 +388,7 @@ SCREENS.home = () => {
     ${tip}
     ${nq ? `<button type="button" class="btn primary big wide" data-act="quest-open" data-a="${nq.a}" data-qi="${nq.qi}">${ico('sword')} ${qid(nq.a, nq.qi)} · ${esc(ar.quests[nq.qi])}<span class="cost-pill">${questStamina(ar, nq.qi)} STA</span></button>`
       : `<button type="button" class="btn primary big wide" data-act="go" data-to="quests">${ico('map')} Revisit the sectors</button>`}
+    ${evUnlocked() ? evBanner() : ''}
     <div class="home-grid">
       ${loginAvailable() ? `<button type="button" class="tile" data-act="login">${ico('gift', 'tile-ico')}<b>Daily Bonus</b><small>Day ${loginDayPreview() + 1} reward is waiting.</small><i class="dot-badge"></i></button>` : ''}
       <button type="button" class="tile ${opsUnlocked() ? '' : 'locked'}" data-act="go" data-to="ops">${ico('target', 'tile-ico')}<b>Special Ops</b><small>${opsUnlocked() ? 'Nest · Vault · Library' : 'Clear Rust Harbor to unlock.'}</small></button>
@@ -472,6 +473,10 @@ SCREENS.deploy = p => {
     const op = OPS[p.kind], t = op.tiers[p.tier];
     title = op.name + ' · ' + t.n; sub = 'Enemy Lv ' + t.lv; staCost = t.sta;
     enemyEls = p.kind === 'vault' ? (vaultElement() === 'all' ? EL_KEYS : [vaultElement()]) : EL_KEYS;
+  } else if (p.mode === 'event') {
+    const e = evDef(evState().b), boss = p.tier != null;
+    title = boss ? `${SPECIES[e.boss].name} ${EV_TIERS[p.tier].n}` : e.stages[p.stage]; sub = `${e.n} · Enemy Lv ${boss ? evBossLv(p.tier) : evStageLv(p.stage)}`; staCost = boss ? EV_BOSS_STA : EV_STA;
+    enemyEls = boss ? [SPECIES[e.boss].el] : [...new Set(e.pool.concat(e.elite[p.stage]).map(k => SPECIES[k].el))];
   } else {
     const rs = riftState();
     title = 'Anomaly Rift · ' + rs.def.title; sub = `Stage ${rs.stage} · Lv ${rs.lv} · 6 turns per attempt`; staCost = 0;
@@ -484,7 +489,7 @@ SCREENS.deploy = p => {
   const counters = enemyEls.map(e => EL_KEYS.find(k => elemMult(k, e) > 1)).filter(Boolean);
   return `<div class="stack">
     <div class="row"><button type="button" class="btn ghost small" data-act="deploy-back">${ico('back', 'el-ico')} Back</button></div>
-    <canvas class="area-banner" data-scene="${p.mode === 'quest' ? AREAS.find(a => a.id === p.a).bg : p.mode === 'rift' ? 'rift' : p.kind === 'nest' ? 'metro' : 'core'}" data-seed="${p.mode === 'quest' ? p.a * 31 : 5}" width="520" height="120"></canvas>
+    <canvas class="area-banner" data-scene="${p.mode === 'quest' ? AREAS.find(a => a.id === p.a).bg : p.mode === 'rift' ? 'rift' : p.mode === 'event' ? evDef(evState().b).bg : p.kind === 'nest' ? 'metro' : 'core'}" data-seed="${p.mode === 'quest' ? p.a * 31 : 5}" width="520" height="120"></canvas>
     <div><div class="eyebrow">Deployment</div><h2>${esc(title)}</h2><p class="muted">${esc(sub)}</p></div>
     <div class="panel stack" style="gap:8px"><div class="eyebrow">Field intel</div>
       <div class="row" style="gap:14px"><span class="muted">Expected:</span>${enemyEls.map(e => `<span class="row" style="gap:4px">${elIcon(e)} ${ELEMENTS[e].name}</span>`).join('')}</div>
@@ -728,7 +733,7 @@ SCREENS.summon = () => {
   </div>`;
 };
 function rateText(kind) { return SUMMON[kind].rates.slice().reverse().map(([r, w]) => `${'★'.repeat(r)} ${w}%`).join(' · '); }
-function pickFeatured(el) { const p = SPECIES_LIST.filter(s => s.el === el && s.r === 5 && !s.boss); return (p[dayIndex() % p.length] || p[0] || SPECIES_LIST[0]).key; }
+function pickFeatured(el) { const p = SPECIES_LIST.filter(s => s.el === el && s.r === 5 && !s.boss && !s.event); return (p[dayIndex() % p.length] || p[0] || SPECIES_LIST[0]).key; }
 
 async function runSummon(kind, n, free) {
   Sound.init();
@@ -826,8 +831,9 @@ function speciesSources(s) {
   const out = [];
   if (s.boss) { const ar = AREAS.find(a => a.boss === s.key); out.push(ar ? `Warden of Sector ${ar.id}` : 'Warden'); }
   if (s.raid) out.push('Anomaly Rift boss');
-  if (!s.boss && !s.raid && !s.fod && s.r >= 3) out.push('Prime Summon');
-  if (!s.boss && !s.raid && !s.uni && s.r <= 4) out.push('Signal Summon');
+  if (s.event) { const e = EVENTS.find(x => x.boss === s.key); out.push(`Event shop: ${e ? e.n : 'seasonal event'}`); }
+  if (!s.boss && !s.raid && !s.event && !s.fod && s.r >= 3) out.push('Prime Summon');
+  if (!s.boss && !s.raid && !s.event && !s.uni && s.r <= 4) out.push('Signal Summon');
   if (s.fod) out.push('Cocoon Nest (Special Ops)');
   const field = AREAS.filter(a => a.pool.includes(s.key) || a.rare.includes(s.key)).map(a => `Sector ${a.id}${a.rare.includes(s.key) ? ' (rare)' : ''}`);
   if (field.length) out.push('Bound in the field: ' + field.join(', '));
@@ -1001,18 +1007,20 @@ async function afterBattle(b) {
     const sa = STORY.areas[b.meta.aid];
     if (sa && sa.outro) await playStory(sa.outro, { scene: AREAS.find(x => x.id === b.meta.aid).bg });
   }
+  if (b.kind === 'event' && out.win) await evAfter(b, out);
   for (const lg of out.logs || []) toast(`Archive log unlocked: ${LOGS[lg.aid][lg.i][0]}`, 'good');
   while (S.pendingRank > 0) await rankChoice();
   const cl = claimableAch();
   if (cl.length) toast(`${cl.length} achievement reward${cl.length > 1 ? 's' : ''} ready on the Home screen.`, 'good');
   if (b.kind === 'quest') go('area', { a: b.meta.aid, next: true });
   else if (b.kind === 'rift') go('rift');
+  else if (b.kind === 'event') go('event');
   else if (b.kind === 'arena') { Social.tab = 'arena'; go('social'); }
   else go('ops');
 }
 function showResults(out, b) {
   const won = out.win;
-  const title = b.kind === 'arena' ? (won ? 'ARENA VICTORY' : 'ARENA DEFEAT') : b.kind === 'rift' ? (out.riftKill ? 'RIFT SEALED' : 'RIFT CLOSED') : won ? (out.first && b.kind === 'quest' ? 'FIRST CLEAR' : 'VICTORY') : (b.over === 'retreat' ? 'RETREATED' : 'DEFEATED');
+  const title = b.kind === 'arena' ? (won ? 'ARENA VICTORY' : 'ARENA DEFEAT') : b.kind === 'rift' ? (out.riftKill ? 'RIFT SEALED' : 'RIFT CLOSED') : won ? (out.first && (b.kind === 'quest' || b.kind === 'event') ? 'FIRST CLEAR' : 'VICTORY') : (b.over === 'retreat' ? 'RETREATED' : 'DEFEATED');
   if (won) Sound.play('win');
   const expRows = (out.exp || []).map(e => {
     const c = cardByUid(e.uid);
@@ -1029,6 +1037,7 @@ function showResults(out, b) {
     ${b.kind === 'rift' ? `<p style="text-align:center">Damage dealt: <b class="mono">${fmt(out.riftDamage || 0)}</b><br><small class="muted">This week: ${fmt(lbState().dmg)} total${Social.live() && S.settings.share ? ' · posted to the Signal Board' : ''}</small></p>` : ''}
     ${b.kind === 'arena' ? `<p style="text-align:center">Glory <b class="mono" style="color:${out.glory >= 0 ? 'var(--good)' : 'var(--bad)'}">${out.glory >= 0 ? '+' : ''}${out.glory}</b> · now <b class="mono">${fmt(out.gloryNow)}</b>${b.over === 'timeout' ? '<br><small class="muted">Time ran out: the defense held.</small>' : ''}</p>` : ''}
     ${out.rewards.length ? rewardChips(out.rewards) : ''}
+    ${out.tok ? `<div class="rew-list"><span class="rew ev-tok">${ico('ticket')}+${out.tok} ${esc(evDef(b.meta.ev).tok)}${out.tok > 1 ? 's' : ''}</span></div>` : ''}
     ${out.rankExp ? `<small class="muted">+${out.rankExp} Rank EXP${out.rank ? ` · <b style="color:var(--good)">Rank up!</b>` : ''}</small>` : ''}
     ${sh}
     ${out.overflow && out.overflow.length ? `<p class="muted" style="font-size:14px;color:var(--bad)">Archive full (${CARD_CAP}). ${out.overflow.map(o => esc(SPECIES[o.sp].name)).join(', ')} could not be bound and ${out.overflow.length > 1 ? 'were' : 'was'} released for ${fmt(out.overflow.reduce((a, o) => a + o.cr, 0))} Credits. Fuse or release Wraiths to make room.</p>` : ''}
@@ -1077,6 +1086,7 @@ async function deployGo() {
     }
     r = prepareQuest(p.a, p.qi, UI.deployAlly);
   } else if (p.mode === 'ops') r = prepareOps(p.kind, p.tier, UI.deployAlly);
+  else if (p.mode === 'event') { if (p.tier != null) await evStory('boss'); r = prepareEvent({ stage: p.stage, tier: p.tier }, UI.deployAlly); }
   else r = prepareRift(UI.deployAlly);
   if (r.err) {
     Sound.play('error');
@@ -1114,7 +1124,7 @@ const ACT = {
   'pick-ally': el => { UI.deployAlly = el.dataset.id || null; Sound.play('tap'); render(); },
   'ally-cd': () => toast('That ally is resting. Pick another or go solo.', 'bad'),
   'deck-switch': el => { S.deck = Number(el.dataset.i); saveGame(); render(); },
-  'deploy-back': () => { const p = UI.params; go(p.mode === 'quest' ? 'area' : p.mode === 'ops' ? 'ops' : 'rift', { a: p.a }); },
+  'deploy-back': () => { const p = UI.params; go(p.mode === 'quest' ? 'area' : p.mode === 'ops' ? 'ops' : p.mode === 'event' ? 'event' : 'rift', { a: p.a }); },
   'deploy-go': () => deployGo(),
   wtab: el => { UI.wtab = el.dataset.tab; UI.release = false; UI.relSel = []; if (el.dataset.tab === 'deck') S.tut.decked = S.tut.summoned ? true : S.tut.decked; render(); },
   'deck-view': el => { UI.deckIdx = Number(el.dataset.i); render(); },
