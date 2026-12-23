@@ -737,6 +737,7 @@ function rateText(kind) { return SUMMON[kind].rates.slice().reverse().map(([r, w
 function pickFeatured(el) { const p = SPECIES_LIST.filter(s => s.el === el && s.r === 5 && !s.boss && !s.event); return (p[dayIndex() % p.length] || p[0] || SPECIES_LIST[0]).key; }
 
 async function runSummon(kind, n, free) {
+  if (!$('#summonfx').hidden) return;   // one summon at a time
   Sound.init();
   const r = doSummon(kind, n, free);
   if (r.err) { toast(r.err, 'bad'); Sound.play('error'); return; }
