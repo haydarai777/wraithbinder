@@ -297,7 +297,7 @@ function updateTopbar() {
 function updateTabbar() {
   const tabs = [['home', 'home', 'Home'], ['quests', 'map', 'Quests'], ['wraiths', 'cards', 'Wraiths'], ['summon', 'helix', 'Summon'], ['archive', 'book', 'Archive']];
   const groups = { home: ['home', 'ops', 'rift', 'network', 'achievements', 'settings', 'social', 'expedition', 'rivals', 'patrol', 'event', 'bonds'], quests: ['quests', 'area', 'deploy'], wraiths: ['wraiths'], summon: ['summon'], archive: ['archive'] };
-  const dot = { home: S && (claimableAch().length > 0 || loginAvailable()), summon: S && freeSummonReady() };
+  const dot = { home: S && (claimableAch().length > 0 || loginAvailable() || patrolReady() > 0), summon: S && freeSummonReady() };
   $('#tabbar').innerHTML = tabs.map(([k, i, n]) => `<button type="button" class="tab ${groups[k].includes(UI.screen) ? 'on' : ''}" data-act="go" data-to="${k}">${ico(i)}<span>${n}</span>${dot[k] ? '<i class="dot-badge"></i>' : ''}</button>`).join('');
 }
 
@@ -394,6 +394,7 @@ SCREENS.home = () => {
       <button type="button" class="tile ${rs ? '' : 'locked'}" data-act="go" data-to="rift">${ico('rift', 'tile-ico')}<b>Anomaly Rift</b><small>${rs ? `${esc(rs.def.title)} · ${S.rc}/${RIFT_MAX} charges` : 'Clear the Overgrown Metro to unlock.'}</small></button>
       <button type="button" class="tile ${expUnlocked() ? '' : 'locked'}" data-act="go" data-to="expedition">${ico('route', 'tile-ico')}<b>Expedition</b><small>${expUnlocked() ? expTile() : 'Clear Rust Harbor to unlock.'}</small></button>
       <button type="button" class="tile ${rivalUnlocked() ? '' : 'locked'}" data-act="go" data-to="rivals">${ico('sword', 'tile-ico')}<b>Rivals</b><small>${rivalUnlocked() ? rivalTile() : 'Clear Rust Harbor to unlock.'}</small></button>
+      <button type="button" class="tile ${patrolUnlocked() ? '' : 'locked'}" data-act="go" data-to="patrol">${ico('map', 'tile-ico')}<b>Patrols</b><small>${patrolUnlocked() ? patrolTile() : 'Clear Rust Harbor to unlock.'}</small>${patrolReady() ? '<i class="dot-badge"></i>' : ''}</button>
       <button type="button" class="tile" data-act="go" data-to="network">${ico('radio', 'tile-ico')}<b>Signal Network</b><small>${unlockedAllies().length} allies on the frequency.</small></button>
       <button type="button" class="tile" data-act="go" data-to="social">${ico('board', 'tile-ico')}<b>Signal Board</b><small>${Social.live() ? 'Weekly Rift ranking and Binder showcases.' : 'Shared rankings · offline in this view.'}</small></button>
       <button type="button" class="tile" data-act="go" data-to="achievements">${ico('trophy', 'tile-ico')}<b>Achievements</b><small>${claim ? claim + ' reward' + (claim > 1 ? 's' : '') + ' to claim.' : 'Long-term goals and rewards.'}</small>${claim ? '<i class="dot-badge"></i>' : ''}</button>
@@ -563,7 +564,7 @@ function collTab() {
     <div class="row">${rel ? `<span class="muted">${UI.relSel.length} selected · +${fmt(UI.relSel.map(cardByUid).filter(Boolean).reduce((a, c) => a + releaseValue(c), 0))} Credits</span><span class="grow"></span>
       <button type="button" class="btn small danger" data-act="release-do" ${UI.relSel.length ? '' : 'disabled'}>Release</button><button type="button" class="btn ghost small" data-act="release-mode">Cancel</button>`
       : `<span class="muted" style="font-size:13px">Tap a Wraith for details.</span><span class="grow"></span><button type="button" class="btn ghost small" data-act="release-mode">Release mode</button>`}</div>
-    ${list.length ? `<div class="wgrid">${list.map(c => cardHTML(c, rel ? { act: 'rel-pick', sel: UI.relSel.includes(c.uid), dis: c.lock || inAnyDeck(c.uid), tag: inAnyDeck(c.uid) ? 'DECK' : '', tagCls: 'deck' } : { tag: canEvolveNow(c) ? 'EVOLVE' : inAnyDeck(c.uid) ? 'DECK' : '', tagCls: canEvolveNow(c) ? 'evo' : 'deck' })).join('')}</div>` : '<div class="empty-note">No Wraiths match this filter.</div>'}`;
+    ${list.length ? `<div class="wgrid">${list.map(c => cardHTML(c, rel ? { act: 'rel-pick', sel: UI.relSel.includes(c.uid), dis: c.lock || inAnyDeck(c.uid) || onPatrol(c.uid), tag: onPatrol(c.uid) ? 'AWAY' : inAnyDeck(c.uid) ? 'DECK' : '', tagCls: 'deck' } : { tag: onPatrol(c.uid) ? 'AWAY' : canEvolveNow(c) ? 'EVOLVE' : inAnyDeck(c.uid) ? 'DECK' : '', tagCls: onPatrol(c.uid) ? 'away' : canEvolveNow(c) ? 'evo' : 'deck' })).join('')}</div>` : '<div class="empty-note">No Wraiths match this filter.</div>'}`;
 }
 function fuseTab() {
   const base = UI.fuse.base ? cardByUid(UI.fuse.base) : null;
@@ -592,7 +593,7 @@ function fuseTab() {
       <button type="button" class="btn primary" data-act="fuse-do" ${mats.length && S.cr >= cost ? '' : 'disabled'}>Fuse ${mats.length ? '×' + mats.length : ''}</button></div>
     ${S.cr < cost ? `<small style="color:var(--bad)">You need ${fmt(cost)} Credits.</small>` : ''}
     ${collToolbar()}
-    <div class="wgrid">${list.map(c => { const ok = canUseAsMaterial(c, base.uid); const dup = c.sp === base.sp && !SPECIES[c.sp].fod; return cardHTML(c, { act: ok ? 'fuse-mat' : 'fuse-blocked', sel: UI.fuse.mats.includes(c.uid), dis: !ok, tag: inAnyDeck(c.uid) ? 'DECK' : dup ? 'REFINE +' + (1 + (c.oc || 0)) : '', tagCls: inAnyDeck(c.uid) ? 'deck' : dup ? 'dup' : 'deck' }); }).join('')}</div>`;
+    <div class="wgrid">${list.map(c => { const ok = canUseAsMaterial(c, base.uid); const dup = c.sp === base.sp && !SPECIES[c.sp].fod; return cardHTML(c, { act: ok ? 'fuse-mat' : 'fuse-blocked', sel: UI.fuse.mats.includes(c.uid), dis: !ok, tag: onPatrol(c.uid) ? 'AWAY' : inAnyDeck(c.uid) ? 'DECK' : dup ? 'REFINE +' + (1 + (c.oc || 0)) : '', tagCls: inAnyDeck(c.uid) ? 'deck' : dup ? 'dup' : 'deck' }); }).join('')}</div>`;
 }
 
 /* ---------- card detail ---------- */
@@ -683,7 +684,7 @@ function leaderGachaPanel(c) {
 function slotPicker(di, slot) {
   const d = S.decks[di];
   const curUid = d[slot];
-  const list = collList(c => !SPECIES[c.sp].fod);
+  const list = collList(c => !SPECIES[c.sp].fod && !onPatrol(c.uid));
   const cmax = deckCostMax();
   const costWithout = deckCost(d.filter(u => u !== curUid));
   Modal.open(`<div class="eyebrow">Formation ${di + 1} · Slot ${slot + 1}${slot === 0 ? ' · Leader' : ''}</div><h2>Choose a Wraith</h2>
@@ -1123,7 +1124,7 @@ const ACT = {
   card: el => { Sound.play('tap'); openCardDetail(Number(el.dataset.uid)); },
   'el-filter': el => { UI.coll.el = UI.coll.el === el.dataset.el ? null : el.dataset.el; if (Modal.isOpen() && UI.slotCtx && Modal.body() && Modal.body().querySelector('[data-act="slot-pick"],[data-act="slot-nofit"]')) { Modal.close(); slotPicker(UI.slotCtx.di, UI.slotCtx.slot); return; } render(); },
   'release-mode': () => { UI.release = !UI.release; UI.relSel = []; render(); },
-  'rel-pick': el => { const u = Number(el.dataset.uid); const c = cardByUid(u); if (!c || c.lock || inAnyDeck(u)) { toast('Locked or deployed Wraiths cannot be released.', 'bad'); return; } UI.relSel = UI.relSel.includes(u) ? UI.relSel.filter(x => x !== u) : UI.relSel.concat(u); render(); },
+  'rel-pick': el => { const u = Number(el.dataset.uid); const c = cardByUid(u); if (!c || c.lock || inAnyDeck(u) || onPatrol(u)) { toast('Locked or deployed Wraiths cannot be released.', 'bad'); return; } UI.relSel = UI.relSel.includes(u) ? UI.relSel.filter(x => x !== u) : UI.relSel.concat(u); render(); },
   'release-do': () => {
     const r = doRelease(UI.relSel);
     if (r.err) { toast(r.err, 'bad'); return; }
@@ -1201,6 +1202,7 @@ const ACT = {
   'detail-enchant': el => enchantFlow(Number(el.dataset.uid), Number(el.dataset.n) || 1),
   'detail-lead': el => {
     const u = Number(el.dataset.uid);
+    if (onPatrol(u)) { toast('That Wraith is out on patrol.', 'bad'); return; }
     const d = S.decks[S.deck].filter(x => x !== u);
     const nd = [u].concat(d).slice(0, 5);
     if (deckCost(nd) > deckCostMax()) { toast('That would put your formation over the cost limit.', 'bad'); return; }

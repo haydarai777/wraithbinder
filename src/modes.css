@@ -128,3 +128,17 @@ img.pt-img.ex-face.big, .ex-face.svg.big { height: 300px; margin: 0; width: auto
 img.pt-img.ex-face.rv-av, .ex-face.svg.rv-av { width: 100%; height: 62px; object-fit: cover; object-position: 50% 22%; margin: 0; }
 .rv-code { width: 100%; resize: none; font: 500 13px var(--f-mono); overflow-wrap: anywhere; word-break: break-all; }
 .vc-msg:empty { display: none; }
+
+/* ---- Patrols ---- */
+.pt-list { display: flex; flex-direction: column; gap: 8px; }
+.pt-out { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; background-size: cover; background-position: 50% 55%; box-shadow: inset 0 0 0 1px var(--line); }
+.pt-out.done { box-shadow: inset 0 0 0 1px var(--good), 0 0 14px rgba(123, 228, 149, 0.25); }
+.pt-out b, .pt-off b { font: 600 14.5px var(--f-head); overflow-wrap: anywhere; }
+.pt-off { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; gap: 10px; align-items: center; text-align: left; border: 0; padding: 9px 12px; background: linear-gradient(180deg, var(--ink-3), var(--ink-2)); box-shadow: inset 0 0 0 1px var(--line); }
+.pt-off small { font-size: 13px; } .pt-off small .el-ico { width: 13px; height: 13px; vertical-align: -2px; }
+.pt-off:disabled { opacity: 0.55; cursor: default; } .pt-off:hover:not(:disabled) { filter: brightness(1.15); }
+.pt-h { width: 42px; height: 42px; display: grid; place-items: center; font: 700 15px var(--f-mono); color: var(--amber-hi); background: radial-gradient(circle at 50% 35%, #3b3350, #14101d 78%); box-shadow: inset 0 0 0 1px var(--gild); border-radius: 50%; }
+.pt-sel { grid-template-columns: repeat(3, minmax(0, 92px)); justify-content: center; }
+.pt-post { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px 12px; background: linear-gradient(135deg, #f3e4c3, #d9c08e); color: #3a2a14; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5), inset 0 0 0 1px #fff3d4; transform: rotate(-0.6deg); }
+.pt-post img { width: 96px; height: 96px; object-fit: contain; } .pt-post p { margin: 0; font-size: 16px; font-style: italic; }
+.tag.away { background: linear-gradient(180deg, #9ad8ff, #3a86c4); color: #04182a; }

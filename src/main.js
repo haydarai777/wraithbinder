@@ -79,6 +79,7 @@ function boot(hot) {
   setInterval(() => {
     if (!S || UI.screen === 'title' || Battle.b) return;
     updateTopbar();
+    patrolTick();
     if (UI.screen === 'rift') { const t = $('#rift-timer'); if (t) { syncRift(); t.textContent = 'Next charge in ' + mmss(riftNextMs()); } }
   }, 1000);
   document.addEventListener('visibilitychange', () => { if (document.hidden && S) { try { localStorage.setItem(SAVE_KEY, serialize()); } catch (e) { } Cloud.flush(); } });

@@ -35,7 +35,7 @@ function newState(name) {
     cards: [], nextUid: 1,
     decks: [[], [], []], deck: 0,
     q: {}, seen: {}, ach: {}, logsSeen: {},
-    stats: { wins: 0, battles: 0, summons: 0, fusions: 0, evolves: 0, overclocks: 0, skills: 0, maxChain: 1, fullChorus: 0, maxHit: 0, reorders: 0, allies: 0, supports: 0, rifts: 0, ops: 0, logins: 0, kills: 0, enchants: 0, maxEnch: 0, maxGrade: 0, library: 0, maxLv: 0, leaderRolls: 0, vouchers: 0, reactions: 0, resonances: 0, expClears: 0, expFloors: 0, rivals: 0 },
+    stats: { wins: 0, battles: 0, summons: 0, fusions: 0, evolves: 0, overclocks: 0, skills: 0, maxChain: 1, fullChorus: 0, maxHit: 0, reorders: 0, allies: 0, supports: 0, rifts: 0, ops: 0, logins: 0, kills: 0, enchants: 0, maxEnch: 0, maxGrade: 0, library: 0, maxLv: 0, leaderRolls: 0, vouchers: 0, reactions: 0, resonances: 0, expClears: 0, expFloors: 0, rivals: 0, patrols: 0 },
     login: { last: '', streak: 0 },
     daily: { date: '', free: false },
     allyCd: {},
@@ -48,6 +48,7 @@ function newState(name) {
     arena: null,   // Arena (async PvP): defense formation, Glory, tickets, recent attacks
     exp: null,     // Expedition: this week's record and the run under way
     riv: null,     // Rival Ladder progress and saved duel codes
+    patrol: null,  // Patrols under way and today's missions already taken
   };
 }
 
@@ -90,6 +91,8 @@ function migrate(o) {
   }
   try { o.exp = cleanExp(o.exp); } catch (e) { o.exp = null; }
   try { o.riv = cleanRiv(o.riv); } catch (e) { o.riv = null; }
+  try { o.patrol = cleanPatrol(o.patrol, o.cards); } catch (e) { o.patrol = null; }
+  if (o.patrol) { const away = new Set(o.patrol.act.flatMap(a => a.cards)); o.decks = o.decks.map(d => d.filter(u => !away.has(u))); }
   while (o.decks.length < 3) o.decks.push([]);
   if (!(o.deck >= 0 && o.deck <= 2)) o.deck = 0;
   return o;
@@ -819,7 +822,7 @@ function fuseExp(base, mats) {
   }
   return Math.round(exp);
 }
-function canUseAsMaterial(c, baseUid) { return c.uid !== baseUid && !c.lock && !inAnyDeck(c.uid); }
+function canUseAsMaterial(c, baseUid) { return c.uid !== baseUid && !c.lock && !inAnyDeck(c.uid) && !onPatrol(c.uid); }
 function fuseUseful(base) { return base.lv < maxLevelOf(base) || ((base.oc || 0) < REFINE_MAX && !SPECIES[base.sp].fod); }
 function doFuse(baseUid, matUids) {
   const base = cardByUid(baseUid);
@@ -847,7 +850,7 @@ function doFuse(baseUid, matUids) {
   return { exp, cost, ...res, gradeBefore, gradeAfter: base.oc || 0 };
 }
 function refineOptions(card) {
-  return S.cards.filter(c => c.sp === card.sp && c.uid !== card.uid && !c.lock && !inAnyDeck(c.uid));
+  return S.cards.filter(c => c.sp === card.sp && c.uid !== card.uid && !c.lock && !inAnyDeck(c.uid) && !onPatrol(c.uid));
 }
 const overclockOptions = refineOptions;
 function doRefine(uid, dupUid) {
@@ -989,7 +992,7 @@ function growthPlan() {
 function releaseValue(c) { const s = SPECIES[c.sp]; return Math.round(50 * s.r * (1 + c.lv / 10) * (s.fod ? 0.5 : 1)); }
 function doRelease(uids) {
   const list = uids.map(cardByUid).filter(Boolean);
-  if (list.some(c => c.lock || inAnyDeck(c.uid))) return { err: 'Locked or deployed Wraiths cannot be released.' };
+  if (list.some(c => c.lock || inAnyDeck(c.uid) || onPatrol(c.uid))) return { err: 'Locked, deployed or patrolling Wraiths cannot be released.' };
   const ids0 = new Set(list.map(c => c.uid));
   if (!S.cards.some(c => !ids0.has(c.uid) && !SPECIES[c.sp].fod)) return { err: 'You must keep at least one Wraith that can fight.' };
   const value = list.reduce((a, c) => a + releaseValue(c), 0);
@@ -1106,6 +1109,7 @@ function resolveLeaderRoll(uid, keep) {
 /* ---------- deck building ---------- */
 function setDeckSlot(deckIdx, slot, uid) {
   const d = S.decks[deckIdx].slice();
+  if (uid != null && onPatrol(uid)) return d;
   const cur = d.indexOf(uid);
   if (uid == null) { d.splice(slot, 1); }
   else if (cur >= 0) { const t = d[slot]; d[slot] = uid; if (t != null) d[cur] = t; else d.splice(cur, 1); }
@@ -1149,7 +1153,7 @@ function tuneTeam(items, pool, cap) {
 function autoBuildDeck(deckIdx) {
   // knapsack: maximise team value under the cost cap with at most 5 Wraiths
   const cap = deckCostMax();
-  const pool = S.cards.filter(c => !SPECIES[c.sp].fod).sort((a, b) => powerOf(b) - powerOf(a)).slice(0, 60);
+  const pool = S.cards.filter(c => !SPECIES[c.sp].fod && !onPatrol(c.uid)).sort((a, b) => powerOf(b) - powerOf(a)).slice(0, 60);
   const isHealer = c => { const sk = SKILLS[SPECIES[c.sp].skill]; return !!(sk.fx && sk.fx.heal && !sk.p); };
   const value = c => powerOf(c);
   // dp[k][w] = {v, items}
