@@ -10,7 +10,7 @@ const Social = {
   canWrite: null,          // null = not known yet: try, and let a refused write decide
   owner: false, quota: false,
   lastJson: '', writing: false, timer: null, retried: false,
-  board: null, recent: null, boardErr: false, recentErr: false,
+  board: null, expBoard: null, recent: null, boardErr: false, recentErr: false,
   unsubs: [], slowTimer: null, slow: false, watchWk: null, cache: {},
   tab: 'rank',
 
@@ -66,6 +66,7 @@ const Social = {
   },
   dropMine() {
     if (this.board) this.board = this.board.filter(p => p.id !== this.uid);
+    if (this.expBoard) this.expBoard = this.expBoard.filter(p => p.id !== this.uid);
     if (this.recent) this.recent = this.recent.filter(p => p.id !== this.uid);
   },
 
@@ -90,6 +91,9 @@ const Social = {
       this.unsubs.push(col.where('rwk', '==', wk).orderBy('rdmg', 'desc').limit(100).onSnapshot(snap => {
         this.board = rankBoard(clean(snap), wk); settled(snap); this.refresh();
       }, () => { this.boardErr = true; clearTimeout(this.slowTimer); this.refresh(); }));
+      this.unsubs.push(col.where('xwk', '==', wk).orderBy('xs', 'desc').limit(100).onSnapshot(snap => {
+        this.expBoard = rankExpedition(clean(snap), wk); this.refresh();
+      }, () => { this.expBoard = null; this.refresh(); }));
       this.unsubs.push(col.orderBy('at', 'desc').limit(150).onSnapshot(snap => {
         this.recent = clean(snap); for (const p of this.recent) this.cache[p.id] = p; settled(snap); this.refresh();
       }, () => { this.recentErr = true; clearTimeout(this.slowTimer); this.refresh(); }));
@@ -111,7 +115,7 @@ const Social = {
   },
   async profile(id) {
     if (id === this.uid || id === 'me') return this.me();
-    const known = (this.recent || []).concat(this.board || []).find(p => p.id === id) || this.cache[id];
+    const known = (this.recent || []).concat(this.board || [], this.expBoard || []).find(p => p.id === id) || this.cache[id];
     if (known) return known;
     if (!this.live()) return null;
     try {
@@ -131,6 +135,7 @@ const Social = {
     if (!this.owner || !this.live()) return false;
     try { await this.db.doc('players/' + id).delete(); } catch (e) { return false; }
     if (this.board) this.board = this.board.filter(p => p.id !== id);
+    if (this.expBoard) this.expBoard = this.expBoard.filter(p => p.id !== id);
     if (this.recent) this.recent = this.recent.filter(p => p.id !== id);
     delete this.cache[id];
     return true;
@@ -177,7 +182,8 @@ SCREENS.social = () => {
         ${list == null ? `<div class="empty-note">${Social.boardErr && Social.recentErr ? 'The ranking could not be loaded.' : 'Loading the ranking…'}</div>`
           : list.length ? `<div class="sb-list">${list.slice(0, 100).map((p, i) => sbRowHTML(p, i, { pos: true, score: true })).join('')}</div>`
           : `<div class="empty-note">No Rift damage on the board yet this week. Be the first.</div>`}`;
-    } else if (tab === 'arena') body = arenaTab();
+    } else if (tab === 'exp') body = expBoardTab();
+    else if (tab === 'arena') body = arenaTab();
     else {
       const list = Social.recent;
       body = `<p class="muted" style="font-size:14px">Binders on this frequency, most recently active first. Tap one to see their five strongest Wraiths.</p>
@@ -188,7 +194,7 @@ SCREENS.social = () => {
   return `<div class="stack">${backHome()}
     <div class="sec-head"><h2>Signal Board</h2><span class="eyebrow">${Social.live() ? 'Live' : Social.state === 'connecting' ? 'Connecting' : 'Offline'}</span></div>
     ${socialStatusNote()}
-    ${Social.live() ? `<div class="seg">${[['rank', 'Rift Ranking'], ['arena', 'Arena'], ['binders', 'Binders']].map(([k, n]) => `<button type="button" class="${tab === k ? 'on' : ''}" data-act="sb-tab" data-tab="${k}">${n}</button>`).join('')}</div>` : ''}
+    ${Social.live() ? `<div class="seg">${[['rank', 'Rift'], ['exp', 'Expedition'], ['arena', 'Arena'], ['binders', 'Binders']].map(([k, n]) => `<button type="button" class="${tab === k ? 'on' : ''}" data-act="sb-tab" data-tab="${k}">${n}</button>`).join('')}</div>` : ''}
     ${body}
     <div class="panel stack sb-share"><div class="row spread"><div class="stack" style="gap:2px"><b>Your showcase</b><small class="muted">Your Binder name, rank, collection, five strongest Wraiths and weekly Rift damage.</small></div>
       <button type="button" class="btn small" data-act="sb-profile" data-id="me">Preview</button></div>

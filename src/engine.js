@@ -238,7 +238,7 @@ function makeEnemy(d) {
   let hpMax = Math.round(st.hp * (d.pvp ? TUNE.pvpHp : TUNE.enemyHp) * (d.hpMul || 1) * (ai && !d.raid ? ai.hp : 1));
   if (d.raid) hpMax = d.raidHpMax;
   return {
-    sp: d.sp, name: s.name, el: s.el, curEl: s.el, r: s.r, lv: d.lv,
+    sp: d.sp, name: d.title ? d.title + ' ' + s.name : s.name, el: s.el, curEl: s.el, r: s.r, lv: d.lv,
     boss: !!d.boss, raid: !!d.raid, elite: !!d.elite, title: d.title || '', minion: !!d.minion, cocoon: !!s.fod, pvp: !!d.pvp, lead: !!d.lead, oc: d.oc || 0,
     hp: d.raid ? d.raidHp : hpMax, hpMax,
     atk: Math.max(1, Math.round(st.atk * am)), psi: Math.max(1, Math.round(st.psi * am)),

@@ -19,24 +19,25 @@ const MOD_KEYS = ['atk', 'psi', 'hp', 'guard', 'sp', 'heal', 'chain', 'crit', 'd
 const GUARD_CAP = 0.65;
 
 const P1 = v => Math.round(v * 1000) / 10 + '%';
+const SG = v => (v < 0 ? '−' : '+') + P1(Math.abs(v));
 const MOD_TEXT = {
-  guard: v => v > 0 ? `damage taken −${P1(v)}` : `damage taken +${P1(-v)}`, sp: v => `+${v} SP per turn`, heal: v => `heals ${P1(v)} of team HP each turn`, chain: v => `Chain bonus +${P1(v)} per link`,
-  crit: v => `critical chance +${P1(v)}`, dmg: v => `all damage ${v > 0 ? '+' : '−'}${P1(Math.abs(v))}`, critDmg: v => `critical damage +${P1(v)}`, skill: v => `skill damage +${P1(v)}`, basic: v => `basic attacks +${P1(v)}`,
-  aoe: v => `area skills +${P1(v)}`, boss: v => `damage to Wardens and elites +${P1(v)}`, exec: v => `damage to enemies under 35% HP +${P1(v)}`, first: v => `damage on the first turn of a wave +${P1(v)}`,
-  low: v => `damage while team HP is under 40% +${P1(v)}`, high: v => `damage while team HP is over 80% +${P1(v)}`, ramp: v => `damage +${P1(v)} for every turn the battle lasts (up to 10)`,
-  prey: v => `damage to enemies with an ailment +${P1(v)}`, adv: v => `element advantage deals ×${1.5 + v} instead of ×1.5`, noRes: () => 'element disadvantage no longer lowers your damage', drain: v => `${P1(v)} of all damage returns as team HP`,
-  stun: v => `paralyze chance ×${Math.round((1 + v) * 100) / 100}`, dot: v => `Burn damage +${P1(v)}`, stTurns: v => `Burn and Exposed last ${v} turn${v > 1 ? 's' : ''} longer`, react: v => `Reaction damage +${P1(v)}`,
-  healUp: v => v > 0 ? `healing +${P1(v)}` : `healing −${P1(-v)}`, shieldUp: v => `shields +${P1(v)}`, overheal: () => 'healing above full HP becomes a shield', chargeSp: v => `CHARGE gives +${P1(v)} more of max SP`, chargeHeal: v => `CHARGE also heals ${P1(v)} of team HP`,
+  guard: v => `damage taken ${SG(-v)}`, sp: v => `+${v} SP per turn`, heal: v => `heals ${P1(v)} of team HP each turn`, chain: v => `Chain bonus ${SG(v)} per link`,
+  crit: v => `critical chance ${SG(v)}`, dmg: v => `all damage ${SG(v)}`, critDmg: v => `critical damage ${SG(v)}`, skill: v => `skill damage ${SG(v)}`, basic: v => `basic attacks ${SG(v)}`,
+  aoe: v => `area skills ${SG(v)}`, boss: v => `damage to Wardens and elites ${SG(v)}`, exec: v => `damage to enemies under 35% HP ${SG(v)}`, first: v => `damage on the first turn of a wave ${SG(v)}`,
+  low: v => `damage while team HP is under 40% ${SG(v)}`, high: v => `damage while team HP is over 80% ${SG(v)}`, ramp: v => `damage ${SG(v)} for every turn the battle lasts (up to 10)`,
+  prey: v => `damage to enemies with an ailment ${SG(v)}`, adv: v => `element advantage deals ×${1.5 + v} instead of ×1.5`, noRes: () => 'element disadvantage no longer lowers your damage', drain: v => `${P1(v)} of all damage returns as team HP`,
+  stun: v => `paralyze chance ×${Math.round((1 + v) * 100) / 100}`, dot: v => `Burn damage ${SG(v)}`, stTurns: v => `Burn and Exposed last ${v} turn${v > 1 ? 's' : ''} longer`, react: v => `Reaction damage ${SG(v)}`,
+  healUp: v => `healing ${SG(v)}`, shieldUp: v => `shields ${SG(v)}`, overheal: () => 'healing above full HP becomes a shield', chargeSp: v => `CHARGE gives another ${P1(v)} of max SP`, chargeHeal: v => `CHARGE also heals ${P1(v)} of team HP`,
   cost: v => `skills cost ${v} SP less`, spMax: v => `${v > 0 ? '+' : '−'}${Math.abs(v)} max SP`, spKill: v => `+${v} SP for every enemy defeated`, atkSp: v => `every ${v}th basic attack restores 1 SP`,
   openShield: v => `start each battle with a shield worth ${P1(v)} of team HP`, openBurn: v => `every enemy arrives Burning (${v} turns)`, openVuln: v => `every enemy arrives Exposed (${v} turns)`, openStun: v => `${v} enemy per wave arrives Paralyzed`,
-  ward: v => `the first ${v > 1 ? v + ' hits' : 'hit'} of each battle deal${v > 1 ? '' : 's'} no damage`, thorns: v => `attackers take ${P1(v)} of the damage they deal`, bleed: v => `the team loses ${P1(v)} of its HP each turn`,
-  phoenix: () => 'once per run, a fatal blow leaves the team at 35% HP', lead: v => `the Leader's ATK & PSI +${P1(v)}`, rest: v => `everyone else's ATK & PSI ${v > 0 ? '+' : '−'}${P1(Math.abs(v))}`,
-  last: v => `the last Wraith in the formation: ATK & PSI +${P1(v)}`, div: v => `ATK, PSI & HP +${P1(v)} for each different element in the formation`, echo: v => `the first Wraith's basic attack strikes again for ${P1(v)}`,
+  ward: v => v > 1 ? `the first ${v} hits of each battle deal no damage` : 'the first hit of each battle deals no damage', thorns: v => `attackers take ${P1(v)} of the damage they deal`, bleed: v => `the team loses ${P1(v)} of its HP each turn`,
+  phoenix: () => 'once per run, a fatal blow leaves the team at 35% HP', lead: v => `the Leader's ATK & PSI ${SG(v)}`, rest: v => `everyone else's ATK & PSI ${SG(v)}`,
+  last: v => `the last Wraith in the formation: ATK & PSI ${SG(v)}`, div: v => `ATK, PSI & HP ${SG(v)} for each different element in the formation`, echo: v => `the first Wraith's basic attack strikes again for ${P1(v)}`,
 };
 function modText(m) {
   const who = m.els ? m.els.map(e => ELEMENTS[e].name).join(' & ') + ' Wraiths: ' : m.keys ? 'these Wraiths: ' : '';
   const st = [];
-  const sg = v => (v > 0 ? '+' : '−') + P1(Math.abs(v));
+  const sg = SG;
   if (m.atk && m.atk === m.psi && m.atk === m.hp) st.push(`ATK, PSI & HP ${sg(m.atk)}`);
   else {
     if (m.atk && m.atk === m.psi) st.push(`ATK & PSI ${sg(m.atk)}`);

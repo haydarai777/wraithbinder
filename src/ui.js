@@ -29,6 +29,10 @@ const ICON = {
   target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
   radio: '<path d="M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2M8 8a5 5 0 0 0 0 8M16 8a5 5 0 0 1 0 8"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>',
   ticket: '<path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z"/><path d="M14 7v2M14 11v2M14 15v2"/>',
+  skull: '<path d="M5 11a7 7 0 0 1 14 0c0 2.6-1 4-2.5 5v3h-9v-3C6 15 5 13.600 5 11z"/><circle cx="9.300" cy="11.500" r="1.500" fill="currentColor"/><circle cx="14.700" cy="11.500" r="1.500" fill="currentColor"/><path d="M12 14v1.500M10 19v2M14 19v2"/>',
+  camp: '<path d="M12 3c1 3 4 4.500 4 8a4 4 0 0 1-8 0c0-1.500.700-2.500 1.500-3.500.300 1 .800 1.500 1.500 1.500 0-2-.500-4 1-6z"/><path d="M4 21l16-4M4 17l16 4"/>',
+  chest: '<path d="M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v9H4z"/><path d="M4 12h16M10 12v3h4v-3"/>',
+  route: '<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/>',
   gift: '<rect x="3" y="8" width="18" height="13" rx="1"/><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1s6 1 6 1zM12 8c2-4 6-4 6-1s-6 1-6 1z"/>',
   sword: '<path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
@@ -132,6 +136,7 @@ function portraitFallback(root) {
   $$('img.pt-img', root).forEach(img => {
     img.onerror = () => {
       const who = img.dataset.who, ex = img.dataset.ex;
+      if (img.classList.contains('ex-face')) { img.onerror = null; img.outerHTML = `<div class="ex-face svg">${Portrait.svg(who, ex, 'portrait')}</div>`; return; }
       const box = img.closest('.st-actor, .ally-av');
       if (!box || box.dataset.fallback) return;
       box.dataset.fallback = '1';
@@ -291,7 +296,7 @@ function updateTopbar() {
 }
 function updateTabbar() {
   const tabs = [['home', 'home', 'Home'], ['quests', 'map', 'Quests'], ['wraiths', 'cards', 'Wraiths'], ['summon', 'helix', 'Summon'], ['archive', 'book', 'Archive']];
-  const groups = { home: ['home', 'ops', 'rift', 'network', 'achievements', 'settings', 'social'], quests: ['quests', 'area', 'deploy'], wraiths: ['wraiths'], summon: ['summon'], archive: ['archive'] };
+  const groups = { home: ['home', 'ops', 'rift', 'network', 'achievements', 'settings', 'social', 'expedition', 'rivals', 'patrol', 'event', 'bonds'], quests: ['quests', 'area', 'deploy'], wraiths: ['wraiths'], summon: ['summon'], archive: ['archive'] };
   const dot = { home: S && (claimableAch().length > 0 || loginAvailable()), summon: S && freeSummonReady() };
   $('#tabbar').innerHTML = tabs.map(([k, i, n]) => `<button type="button" class="tab ${groups[k].includes(UI.screen) ? 'on' : ''}" data-act="go" data-to="${k}">${ico(i)}<span>${n}</span>${dot[k] ? '<i class="dot-badge"></i>' : ''}</button>`).join('');
 }
@@ -387,6 +392,7 @@ SCREENS.home = () => {
       ${loginAvailable() ? `<button type="button" class="tile" data-act="login">${ico('gift', 'tile-ico')}<b>Daily Bonus</b><small>Day ${loginDayPreview() + 1} reward is waiting.</small><i class="dot-badge"></i></button>` : ''}
       <button type="button" class="tile ${opsUnlocked() ? '' : 'locked'}" data-act="go" data-to="ops">${ico('target', 'tile-ico')}<b>Special Ops</b><small>${opsUnlocked() ? 'Nest · Vault · Library' : 'Clear Rust Harbor to unlock.'}</small></button>
       <button type="button" class="tile ${rs ? '' : 'locked'}" data-act="go" data-to="rift">${ico('rift', 'tile-ico')}<b>Anomaly Rift</b><small>${rs ? `${esc(rs.def.title)} · ${S.rc}/${RIFT_MAX} charges` : 'Clear the Overgrown Metro to unlock.'}</small></button>
+      <button type="button" class="tile ${expUnlocked() ? '' : 'locked'}" data-act="go" data-to="expedition">${ico('route', 'tile-ico')}<b>Expedition</b><small>${expUnlocked() ? expTile() : 'Clear Rust Harbor to unlock.'}</small></button>
       <button type="button" class="tile" data-act="go" data-to="network">${ico('radio', 'tile-ico')}<b>Signal Network</b><small>${unlockedAllies().length} allies on the frequency.</small></button>
       <button type="button" class="tile" data-act="go" data-to="social">${ico('board', 'tile-ico')}<b>Signal Board</b><small>${Social.live() ? 'Weekly Rift ranking and Binder showcases.' : 'Shared rankings · offline in this view.'}</small></button>
       <button type="button" class="tile" data-act="go" data-to="achievements">${ico('trophy', 'tile-ico')}<b>Achievements</b><small>${claim ? claim + ' reward' + (claim > 1 ? 's' : '') + ' to claim.' : 'Long-term goals and rewards.'}</small>${claim ? '<i class="dot-badge"></i>' : ''}</button>
@@ -983,8 +989,9 @@ function rewardChips(list) {
 /* ============================================================ post-battle */
 async function afterBattle(b) {
   const out = finishBattle(b);
-  if (b.kind === 'rift' || b.kind === 'arena') Social.queue(true);
+  if (b.kind === 'rift' || b.kind === 'arena' || (b.kind === 'exp' && out.run)) Social.queue(true);
   Sound.music('home');
+  if (b.kind === 'exp') { await afterExpedition(out, b); return; }
   await showResults(out, b);
   // story outro for first warden clear
   if (out.win && b.kind === 'quest' && b.meta.qi === 5 && out.first) {

@@ -78,11 +78,11 @@ const Battle = {
   /* ---------- rendering ---------- */
   enemyHTML(e, j) {
     const p = Math.max(0, 100 * e.hp / e.hpMax);
-    return `<div class="enemy el-${e.curEl} ${e.boss || e.raid ? 'boss' : ''} ${j === this.b.target ? 'target' : ''} ${e.hp <= 0 ? 'dead' : ''} ${e.fled ? 'fled' : ''}" data-j="${j}">
+    return `<div class="enemy el-${e.curEl} ${e.boss || e.raid ? 'boss' : ''} ${e.elite ? 'elite' : ''} ${j === this.b.target ? 'target' : ''} ${e.hp <= 0 ? 'dead' : ''} ${e.fled ? 'fled' : ''}" data-j="${j}">
       <div class="e-head">${e.lead ? `<svg class="e-crown" viewBox="0 0 24 18" aria-label="Leader">${ICON.crown}</svg>` : ''}<span>${esc(e.name)}</span><span class="lv">Lv${e.lv}</span>${elIcon(e.curEl)}</div>
       <div class="e-sprite">${artImg(e.sp, { cls: 'px' })}<div class="shadow"></div>${e.charge ? `<div class="e-intent">CHARGING ${e.charge.t}</div>` : ''}</div>
       <div class="e-hp"><b style="width:${p}%"></b><i style="width:${p}%"></i></div>
-      ${e.boss || e.raid ? `<div class="e-hptxt">${fmt(e.hp)} / ${fmt(e.hpMax)}</div>` : ''}
+      ${e.boss || e.raid || e.elite ? `<div class="e-hptxt">${fmt(e.hp)} / ${fmt(e.hpMax)}</div>` : ''}
       <div class="e-st">${this.enemyStatus(e)}</div></div>`;
   },
   enemyStatus(e) {
@@ -308,7 +308,7 @@ const Battle = {
     const body = Modal.open(`<h2>Paused</h2><p class="muted">${esc(this.b.title)} · Wave ${this.b.wave + 1}/${this.b.waves.length}</p>${battleBonusHTML(this.b)}
       <div class="list"><button type="button" class="btn primary wide" data-m="resume">Resume</button>
       <button type="button" class="btn wide" data-m="guide">How to play</button>
-      <button type="button" class="btn danger wide" data-m="retreat">Retreat${this.b.kind === 'rift' ? ' (keeps damage dealt)' : this.arena ? ' (counts as a loss)' : ' (stamina is not refunded)'}</button></div>`, { onClose: () => this.resumeAuto() });
+      <button type="button" class="btn danger wide" data-m="retreat">Retreat${this.b.kind === 'rift' ? ' (keeps damage dealt)' : this.arena ? ' (counts as a loss)' : this.b.kind === 'exp' ? ' (ends the expedition)' : ' (stamina is not refunded)'}</button></div>`, { onClose: () => this.resumeAuto() });
     body.addEventListener('click', e => {
       const b = e.target.closest('[data-m]');
       if (!b) return;
@@ -365,7 +365,7 @@ const Battle = {
       await this.wait(500);
     }
     if (b.over) {
-      if (b.over === 'lose' && b.kind !== 'rift' && !this.arena) { this.busy = false; this.reviveOffer(); return; }
+      if (b.over === 'lose' && b.kind !== 'rift' && b.kind !== 'exp' && !this.arena) { this.busy = false; this.reviveOffer(); return; }
       await this.wait(600);
       this.finish();
       return;
