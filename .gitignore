@@ -1,0 +1,6 @@
+node_modules/
+private/
+test/shots*/
+tools/out/
+dist/wraithbinder.html
+dist/index.html
