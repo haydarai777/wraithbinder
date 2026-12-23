@@ -129,8 +129,7 @@ function skillKind(sk) {
 }
 
 /* ---------- team & battle setup ---------- */
-// the active skill a card fights with
-function skillOf(card) { return SKILLS[SPECIES[card.sp].skill]; }
+// skillOf(card), the active skill a card fights with, lives in bonds.js
 
 function memberFrom(card, ally) {
   const s = SPECIES[card.sp];

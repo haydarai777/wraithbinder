@@ -107,6 +107,9 @@ function patrolClaim(id) {
   grant(r, out.rewards);
   const xp = patrolExp(p.a, p.h, p.yld);
   for (const c of cards) { const e = addExpToCard(c, xp); out.exp.push({ uid: c.uid, ...e }); }
+  const ups = [];
+  for (const c of cards) bondAdd(c.sp, p.h * 3, ups);
+  if (ups.length) out.bond = ups;
   const nm = c => (c ? SPECIES[c.sp].name : 'The patrol'), A = nm(cards[0]), B = nm(cards[1] || cards[0]);
   let line = POSTCARDS[hashStr(p.id + p.end) % POSTCARDS.length];
   if (cards.length < 2 && line.includes('{B}')) line = POSTCARDS.filter(x => !x.includes('{B}'))[hashStr(p.id) % POSTCARDS.filter(x => !x.includes('{B}')).length];

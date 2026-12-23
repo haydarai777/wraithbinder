@@ -297,7 +297,7 @@ function updateTopbar() {
 function updateTabbar() {
   const tabs = [['home', 'home', 'Home'], ['quests', 'map', 'Quests'], ['wraiths', 'cards', 'Wraiths'], ['summon', 'helix', 'Summon'], ['archive', 'book', 'Archive']];
   const groups = { home: ['home', 'ops', 'rift', 'network', 'achievements', 'settings', 'social', 'expedition', 'rivals', 'patrol', 'event', 'bonds'], quests: ['quests', 'area', 'deploy'], wraiths: ['wraiths'], summon: ['summon'], archive: ['archive'] };
-  const dot = { home: S && (claimableAch().length > 0 || loginAvailable() || patrolReady() > 0), summon: S && freeSummonReady() };
+  const dot = { home: S && (claimableAch().length > 0 || loginAvailable() || patrolReady() > 0), summon: S && freeSummonReady(), archive: S && bondUnread() > 0 };
   $('#tabbar').innerHTML = tabs.map(([k, i, n]) => `<button type="button" class="tab ${groups[k].includes(UI.screen) ? 'on' : ''}" data-act="go" data-to="${k}">${ico(i)}<span>${n}</span>${dot[k] ? '<i class="dot-badge"></i>' : ''}</button>`).join('');
 }
 
@@ -610,7 +610,7 @@ function openCardDetail(uid) {
 }
 function cardDetailHTML(c, o) {
   o = o || {};
-  const s = SPECIES[c.sp], st = cardStats(c), sk = SKILLS[s.skill];
+  const s = SPECIES[c.sp], st = cardStats(c), sk = skillOf(c);
   const cap = maxLevelOf(c);
   const evo = evoRequirements(c);
   const chk = evo ? evoCheck(c) : null;
@@ -631,10 +631,11 @@ function cardDetailHTML(c, o) {
       </div></div>
     <div class="stats"><div class="stat"><span>HP</span><b>${fmt(st.hp)}</b></div><div class="stat"><span>ATK</span><b>${fmt(st.atk)}</b></div><div class="stat"><span>PSI</span><b>${fmt(st.psi)}</b></div></div>
     ${grade || ench ? `<small class="muted">Includes refine +${grade} (×${(1 + REFINE_STEP * grade).toFixed(2)}) and enchant +${ench}% (×${(1 + ench / 100).toFixed(3).replace(/0+$/, '').replace(/\.$/, '')}).</small>` : ''}
-    <div class="skill-box"><div class="sk-h"><b>${esc(sk.n)}</b><span>${sk.c} SP</span></div><p>${esc(skillDesc(sk))}</p></div>
+    <div class="skill-box${sk.tier ? ' bonded' : ''}"><div class="sk-h"><b>${esc(sk.n)}${sk.tier === 3 ? ' ✦' : ''}</b><span>${sk.c} SP</span></div><p>${esc(skillDesc(sk))}</p>${sk.tier ? `<small class="bd-note">${sk.tier === 3 ? 'Awakened by your bond' : `Bond bonus +${sk.tier * 10}%`}</small>` : ''}</div>
     ${s.fod ? '' : leaderBoxes(c)}
     ${s.fod ? `<div class="skill-box"><div class="sk-h"><b>Fusion fodder</b><span>${fmt(s.fod)} EXP</span></div><p>${s.uni ? 'Counts as every element when fused.' : `Worth +50% when fused into a ${ELEMENTS[s.el].name} Wraith.`}</p></div>` : ''}
     <p class="flavor">${esc(s.flavor)}</p>
+    ${mgmt && canBond(c.sp) ? bondPanel(c.sp) : ''}
     ${mgmt && evo ? evoPanel(c, evo, chk) : ''}
     ${mgmt && !s.fod ? leaderGachaPanel(c) : ''}
     ${mgmt && !s.fod ? `<div class="panel stack grow-panel" style="gap:10px">
@@ -819,8 +820,8 @@ function summonAnim(results, kind, n) {
 SCREENS.archive = () => {
   const tab = UI.atab;
   return `<div class="stack">
-    <div class="seg">${[['index', 'Wraith Index'], ['logs', 'Logs'], ['guide', 'How to Play']].map(([k, n]) => `<button type="button" class="${tab === k ? 'on' : ''}" data-act="atab" data-tab="${k}">${n}</button>`).join('')}</div>
-    ${tab === 'index' ? indexTab() : tab === 'logs' ? logsTab() : guideTab()}
+    <div class="seg">${[['index', 'Wraith Index'], ['bonds', 'Bonds'], ['logs', 'Logs'], ['guide', 'How to Play']].map(([k, n]) => `<button type="button" class="${tab === k ? 'on' : ''}" data-act="atab" data-tab="${k}">${n}</button>`).join('')}</div>
+    ${tab === 'index' ? indexTab() : tab === 'logs' ? logsTab() : tab === 'bonds' ? bondsTab() : guideTab()}
   </div>`;
 };
 function speciesPower(s, grade, ench) {
@@ -999,6 +1000,7 @@ async function afterBattle(b) {
   const out = finishBattle(b);
   if (b.kind === 'rift' || b.kind === 'arena' || (b.kind === 'exp' && out.run)) Social.queue(true);
   Sound.music('home');
+  if (out.bond) setTimeout(() => bondToasts(out.bond), 500);
   if (b.kind === 'exp') { await afterExpedition(out, b); return; }
   if (b.kind === 'rival' || b.kind === 'duel') { await afterRival(out, b); return; }
   await showResults(out, b);

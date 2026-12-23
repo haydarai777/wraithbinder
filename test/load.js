@@ -1,7 +1,7 @@
 // Loads the DOM-free game modules into a Node VM context and exposes their globals.
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.join(__dirname, '..');
-const LOGIC = ['data.js', 'vouchers.js', 'mods.js', 'engine.js', 'game.js', 'bonds.js', 'expedition.js', 'rivals.js', 'patrol.js', 'events.js'];
+const LOGIC = ['data.js', 'vouchers.js', 'mods.js', 'engine.js', 'game.js', 'bondtales.js', 'bonds.js', 'expedition.js', 'rivals.js', 'patrol.js', 'events.js'];
 module.exports = function load(names) {
   const store = {};
   const ctx = { console, Math, Date, JSON, crypto: globalThis.crypto, TextEncoder, btoa, atob, escape, unescape, setTimeout, clearTimeout,

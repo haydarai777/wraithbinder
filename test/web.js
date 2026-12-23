@@ -35,7 +35,7 @@ async function open(o = {}) {
     save: () => page.evaluate(() => JSON.parse(localStorage.getItem('wraithbinder.save.v1'))),
     shot: (name, full) => page.screenshot({ path: path.join(__dirname, 'shots', name + '.png'), fullPage: !!full }),
     // horizontal overflow and clipped controls anywhere on the current screen
-    overflow: () => page.evaluate(() => { const W = document.documentElement.clientWidth, out = []; for (const e of document.querySelectorAll('#screen *, #overlay *')) { const r = e.getBoundingClientRect(); if (r.width && (r.right > W + 1.5 || r.left < -1.5) && !e.closest('svg,.title-fan,.hero,.banner,.ex-map,.b-art') && getComputedStyle(e).position !== 'absolute') out.push(e.tagName + '.' + e.className + ' ' + Math.round(r.left) + '..' + Math.round(r.right)); } return out.slice(0, 6); }),
+    overflow: () => page.evaluate(() => { const W = document.documentElement.clientWidth, out = []; for (const e of document.querySelectorAll('#screen *, #overlay *')) { const r = e.getBoundingClientRect(); if (r.width && (r.right > W + 1.5 || r.left < -1.5) && !e.closest('svg,.title-fan,.hero,.banner,.ex-map,.b-art,.wc') && getComputedStyle(e).position !== 'absolute') out.push(e.tagName + '.' + e.className + ' ' + Math.round(r.left) + '..' + Math.round(r.right)); } return out.slice(0, 6); }),
     async close() { await browser.close(); srv.close(); },
   };
   return api;

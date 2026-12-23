@@ -35,7 +35,7 @@ function newState(name) {
     cards: [], nextUid: 1,
     decks: [[], [], []], deck: 0,
     q: {}, seen: {}, ach: {}, logsSeen: {},
-    stats: { wins: 0, battles: 0, summons: 0, fusions: 0, evolves: 0, overclocks: 0, skills: 0, maxChain: 1, fullChorus: 0, maxHit: 0, reorders: 0, allies: 0, supports: 0, rifts: 0, ops: 0, logins: 0, kills: 0, enchants: 0, maxEnch: 0, maxGrade: 0, library: 0, maxLv: 0, leaderRolls: 0, vouchers: 0, reactions: 0, resonances: 0, expClears: 0, expFloors: 0, rivals: 0, patrols: 0, events: 0 },
+    stats: { wins: 0, battles: 0, summons: 0, fusions: 0, evolves: 0, overclocks: 0, skills: 0, maxChain: 1, fullChorus: 0, maxHit: 0, reorders: 0, allies: 0, supports: 0, rifts: 0, ops: 0, logins: 0, kills: 0, enchants: 0, maxEnch: 0, maxGrade: 0, library: 0, maxLv: 0, leaderRolls: 0, vouchers: 0, reactions: 0, resonances: 0, expClears: 0, expFloors: 0, rivals: 0, patrols: 0, events: 0, bondMax: 0, chapters: 0 },
     login: { last: '', streak: 0 },
     daily: { date: '', free: false },
     allyCd: {},
@@ -50,6 +50,7 @@ function newState(name) {
     riv: null,     // Rival Ladder progress and saved duel codes
     patrol: null,  // Patrols under way and today's missions already taken
     ev: null,      // seasonal event progress, tokens and purchases
+    bond: {},      // per Mythic species: points, chapters read, gifts today
   };
 }
 
@@ -93,6 +94,7 @@ function migrate(o) {
   try { o.exp = cleanExp(o.exp); } catch (e) { o.exp = null; }
   try { o.riv = cleanRiv(o.riv); } catch (e) { o.riv = null; }
   try { o.ev = cleanEv(o.ev); } catch (e) { o.ev = null; }
+  try { o.bond = cleanBond(o.bond); } catch (e) { o.bond = {}; }
   try { o.patrol = cleanPatrol(o.patrol, o.cards); } catch (e) { o.patrol = null; }
   if (o.patrol) { const away = new Set(o.patrol.act.flatMap(a => a.cards)); o.decks = o.decks.map(d => d.filter(u => !away.has(u))); }
   while (o.decks.length < 3) o.decks.push([]);
@@ -476,6 +478,7 @@ function finishBattle(b) {
   S.stats.reactions += b.stats.reactions || 0;
   S.stats.resonances = Math.max(S.stats.resonances, (b.reso || []).length);
   const bpSupport = b.stats.supports * 5 + (b.meta.allyId ? 20 : 0);
+  if ((b.over === 'win' || b.kind === 'rift') && b.kind !== 'duel') bondFight(b, out);
   if (b.kind === 'rift') return finishRift(b, out, bpSupport);
   if (b.kind === 'arena') return finishArena(b, out);
   if (b.kind === 'exp') return finishExpedition(b, out);
@@ -633,6 +636,8 @@ function topCards(n) {
 function packCard(c) {
   const o = { sp: c.sp, lv: c.lv, oc: c.oc || 0, ench: c.ench || 0 };
   if (c.ld) o.ld = c.ld;
+  const b = bondTierOf(c);
+  if (b) o.b = b;
   return o;
 }
 // the player's public showcase + weekly Rift tally, as stored at players/<id>
@@ -656,6 +661,7 @@ function cleanCard(o) {
   if (!s || s.fod) return null;
   const c = { sp: s.key, lv: clampInt(o.lv, 1, RAR[s.r].maxLv), oc: clampInt(o.oc, 0, REFINE_MAX), ench: clampInt(o.ench, 0, ENCH_MAX) };
   if (ownKey(LEADERS, o.ld) && o.ld !== 'none' && o.ld !== s.leader) c.ld = o.ld;
+  if (o.b && ownKey(BOND_TALES, s.key)) c.b = clampInt(o.b, 0, 3);
   return c;
 }
 function cleanProfile(id, d) {
